@@ -4,23 +4,24 @@
     xmlns:f="sap.f"
     xmlns:core="sap.ui.core"
     >
- <Page id="MainPnlPg001"  title="{i18n>title}"  titleAlignment="Center" titleLevel="H1">
-    <VBox id="MainPnlVbx002" class="headerBanner">  
-        <HBox id="MainPnlHbx003" alignItems="Center">
-            <VBox id="MainPnlVbx004" class="sapUiSmallMarginEnd"> <Image id="MainPnlImg005"  class="c_logo" src="../Images/Gens-logo.png"></Image></VBox>
-            <VBox id="MainPnlVbx006" >
-                <Title id="MainPnlTtl007" text="Deal Obligation &amp; Entitlement Management" titleStyle="H2" class="headerTitle" />
-                <Text id="MainPnlTxt008" text="Manage and monitor your physical deals, obligations, and entitlements" class="headerSubtitle" />
-            </VBox>
+ <Page id="MainPnlPg001" class="compactLayout appPage" showHeader="false">
+
+    <!-- App header: plain white. Title on the left, logo on the right.
+         (The brand gradient lives on the tab bar only.) -->
+    <HBox id="MainPnlBar002" class="appHeader" justifyContent="SpaceBetween" alignItems="Center">
+        <HBox id="MainPnlHbx003" alignItems="Baseline" class="appHeaderTitle">
+            <Text id="MainPnlTtl003" text="{i18n>headerTitleMain}" class="appHeaderTitleMain" />
+            <Text id="MainPnlTtl004" text="{i18n>headerTitleAccent}" class="appHeaderTitleAccent" />
         </HBox>
-    </VBox>
+        <Image id="MainPnlImg005" class="c_logo" src="../Images/Gens-logo.png" />
+    </HBox>
 
         <IconTabBar id="MainPnlITB009"
             class="brandIconTabBar"
             headerMode="Inline"
             >
             <items>
-                <IconTabFilter id="MainPnlITF010" text="Deals Overview" key="deals" icon="sap-icon://document">
+                <IconTabFilter id="MainPnlITF010" text="Contracts Overview" key="deals" icon="sap-icon://document">
                            <core:Fragment id="MainPnlFra011" fragmentName = "genslogiques.logisticsdashboard.fragments.DealsOverview" type = "XML" />
                 </IconTabFilter>
                <IconTabFilter id="MainPnlITF012" text="Logistics Planning" key="position" icon="sap-icon://vertical-bar-chart-2">
@@ -29,7 +30,7 @@
                 <IconTabFilter id="MainPnlITF014" text="Nominations" key="nominations" icon="sap-icon://activity-individual">
                        <core:Fragment id="MainPnlFra015" fragmentName = "genslogiques.logisticsdashboard.fragments.Nominations" type = "XML" />
                 </IconTabFilter>
-              
+
             </items>
         </IconTabBar>
     </Page>

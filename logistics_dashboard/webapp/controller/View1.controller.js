@@ -15,6 +15,10 @@ sap.ui.define([
     SelectDialog, StandardListItem, Element, Log) {
     "use strict";
 
+    // Startup parameter name(s) the external deal app (CommodityManagementDeal-lookup) uses
+    // for the Deal Number filter. Must match the target app's filter property name exactly.
+    var DEAL_NAV_PARAM_NAMES = ["CmmdtyMgmtDeal", "DealNumber"];
+
     // ── Pure Date & Type Utility Helpers ─────────────────────────────────────
     function _parseDate(vDate) {
         if (!vDate) {
@@ -94,18 +98,29 @@ sap.ui.define([
         },
 
         onInit() {
+            // Always use compact density (smaller rows, inputs, buttons) — the launchpad
+            // otherwise picks cozy, which shows far less data per screen
+            this.getView().addStyleClass("sapUiSizeCompact");
+
+            // Resolve the logo relative to the app, not the page URL — in the launchpad
+            // "../Images/..." points outside the app and the logo does not load
+            var oLogo = this.byId("MainPnlImg005");
+            if (oLogo) {
+                oLogo.setSrc(sap.ui.require.toUrl("genslogiques/logisticsdashboard/Images/Gens-logo.png"));
+            }
+
             // ── Separate filter state per tab ─────────────────────────────────
             this._oDealFilterState = {
                 fromDate: null,
                 toDate: null,
                 commodityKeys: [],
-                motKey: " "
+                motKey: "01"   // default MoT = Truck
             };
             this._oPosFilterState = {
                 fromDate:      null,
                 toDate:        null,
                 commodityKeys: [],
-                motKey:        " "
+                motKey:        "01"   // default MoT = Truck
             };
 
             // Initialise JSON models for both controls
@@ -273,8 +288,8 @@ if (!this._bDefaultNominationInitialized) {
     this._oDealFilterState.fromDate = dFromDate;
     this._oDealFilterState.toDate = dToday;
 
-    // All modes
-    this._oDealFilterState.motKey = " ";
+    // Default Mode = Truck
+    this._oDealFilterState.motKey = "01";
 
     // No commodity filter
     this._oDealFilterState.commodityKeys = [];
@@ -313,18 +328,18 @@ if (!this._bDefaultNominationInitialized) {
 
 
     // =====================================================
-    // 5. Set Mode = All
+    // 5. Set Mode = Truck
     // =====================================================
 
     if (oMode) {
 
-        oMode.setSelectedKey("All");
+        oMode.setSelectedKey("Truck");
 
-        Log.debug("Default Mode set: All");
+        Log.debug("Default Mode set: Truck");
 
     } else {
 
-        Log.error("SegmentedButton not found");
+        Log.error("Mode Select not found");
 
         return;
     }
@@ -381,7 +396,7 @@ _initializeDefaultPlanningFilters: function () {
 
     this._oPosFilterState.fromDate = dFromDate;
     this._oPosFilterState.toDate = dToday;
-    this._oPosFilterState.motKey = " ";
+    this._oPosFilterState.motKey = "01";   // default Mode = Truck
 
     // No commodity selected initially
     this._oPosFilterState.commodityKeys = [];
@@ -420,8 +435,8 @@ _initializeDefaultPlanningFilters: function () {
     }
 
     if (oMode) {
-        oMode.setSelectedKey("All");
-        Log.debug("Default Logistics Mode set: All");
+        oMode.setSelectedKey("Truck");
+        Log.debug("Default Logistics Mode set: Truck");
     }
 
 
@@ -550,6 +565,23 @@ oModel.metadataLoaded().then(function () {
 }.bind(this));
 },
 
+// Prepend an "All ..." option (key "") to a dropdown list and drop any
+// blank entries from the backend. An empty key means "no filter" in
+// _filterNominationTable, so "All ..." shows every row.
+_withAllOption: function (aResults, sKeyProp, sTextProp, sAllText) {
+
+    var aItems = (aResults || []).filter(function (oItem) {
+        return String((oItem && oItem[sKeyProp]) || "").trim() !== "";
+    });
+
+    var oAll = {};
+    oAll[sKeyProp] = "";
+    oAll[sTextProp] = sAllText;
+    aItems.unshift(oAll);
+
+    return aItems;
+},
+
 _loadNominationDropdownData: function () {
 
     var oModel = this.getView().getModel();
@@ -568,15 +600,12 @@ _loadNominationDropdownData: function () {
 
        success: function (oData) {
 
-    var aResults = oData && oData.results
-        ? oData.results
-        : [];
-
-    // Add blank option at the beginning
-    aResults.unshift({
-        Commodity: "",
-        CommodityName: ""
-    });
+    var aResults = this._withAllOption(
+        oData && oData.results,
+        "Commodity",
+        "CommodityName",
+        "All Commodities"
+    );
 
     var oCmdtyModel = this.getView().getModel(
         "UniqNomCmdtyData"
@@ -607,10 +636,12 @@ _loadNominationDropdownData: function () {
 
         success: function (oData) {
 
-            var aResults =
-                oData && oData.results
-                    ? oData.results
-                    : [];
+            var aResults = this._withAllOption(
+                oData && oData.results,
+                "LocationId",
+                "LocationName",
+                "All Locations"
+            );
 
             var oLocModel =
                 this.getView().getModel(
@@ -645,10 +676,12 @@ _loadNominationDropdownData: function () {
 
         success: function (oData) {
 
-            var aResults =
-                oData && oData.results
-                    ? oData.results
-                    : [];
+            var aResults = this._withAllOption(
+                oData && oData.results,
+                "Status",
+                "StatusDescription",
+                "All Statuses"
+            );
 
             var oStatModel =
                 this.getView().getModel(
@@ -988,8 +1021,8 @@ onDealsRefresh: function () {
     this._oDealFilterState.fromDate = dFromDate;
     this._oDealFilterState.toDate = dToday;
 
-    // Default Mode = All
-    this._oDealFilterState.motKey = " ";
+    // Default Mode = Truck
+    this._oDealFilterState.motKey = "01";
 
     // Remove commodity filter
     this._oDealFilterState.commodityKeys = [];
@@ -1013,7 +1046,7 @@ onDealsRefresh: function () {
 
 
     // =====================================================
-    // 4. RESET MODE TO ALL
+    // 4. RESET MODE TO TRUCK
     // =====================================================
 
     var oMode = this.byId(
@@ -1021,7 +1054,7 @@ onDealsRefresh: function () {
     );
 
     if (oMode) {
-        oMode.setSelectedKey("All");
+        oMode.setSelectedKey("Truck");
     }
 
 
@@ -2283,10 +2316,12 @@ if (oMonthModel) {
                 }
                 return aRes;
             };
-            // 0. EntDetails
+            // 0. PlanQtyMot — the CDS view has 4 parameters; all must be in the key
             var PlanQtyMotPath = oModel.createKey("/PlanQtyMot", {
-                p_FromDate: sFormattedFrom,
-                p_ToDate:   sFormattedTo
+                p_FromDate:  sFormattedFrom,
+                p_ToDate:    sFormattedTo,
+                p_commodity: sCommodity,
+                p_MoT:       (sMotKey && sMotKey.trim()) ? sMotKey.trim() : " "
             }) + "/Set";
 
             oModel.read(PlanQtyMotPath, {
@@ -2296,7 +2331,11 @@ if (oMonthModel) {
                     if (oJM) { oJM.setProperty("/PlanQtyMotSet", aResults); }
                     checkDone();
                 },
-                error: function () { checkDone(); MessageToast.show("Error loading PlanQtyMot."); }
+                error: function (oError) {
+                    checkDone();
+                    Log.error("Error loading PlanQtyMot (" + PlanQtyMotPath + ")", oError);
+                    MessageToast.show("Error loading PlanQtyMot.");
+                }
             });
 
             // 1. EntDetails
@@ -2888,6 +2927,13 @@ _applyTicketFilters: function (dFrom, dTo) {
 
              onClearAllSelections: function () {
                  this._clearAllTableSelections();
+
+                 // Also remove the staged matches shown in the Selected Items table
+                 var oMM = this.getView().getModel("matchedPositionsModel");
+                 if (oMM) {
+                     oMM.setProperty("/results", []);
+                 }
+
                  MessageToast.show("Selections cleared.");
              },
 
@@ -4843,7 +4889,41 @@ if (dFrom && dTo) {
             this._navigateToIntent("CommodityManagementDeal", "create");
         },
 
+        // Edit Deal: requires exactly one selected deal and passes its number to the target app
         navToEditDeals: function () {
+            var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") || this.byId("DlPnl2Tbl051");
+            var aSelectedItems = (oTable && typeof oTable.getSelectedItems === "function") ? oTable.getSelectedItems() : [];
+
+            if (aSelectedItems.length === 0) {
+                MessageBox.warning("Please select a deal to edit.", {
+                    title: "No Deal Selected"
+                });
+                return;
+            }
+            if (aSelectedItems.length > 1) {
+                MessageBox.warning("Please select only one deal to edit.", {
+                    title: "Multiple Deals Selected"
+                });
+                return;
+            }
+
+            var oCtx = aSelectedItems[0].getBindingContext("DealDetailData");
+            var sDealId = oCtx ? String(oCtx.getProperty("DealId") || "").trim() : "";
+            if (!sDealId) {
+                MessageBox.error("The selected row has no Deal ID.");
+                return;
+            }
+
+            // Startup parameters: the target app pre-fills the filter whose name matches
+            var mParams = {};
+            DEAL_NAV_PARAM_NAMES.forEach(function (sName) {
+                mParams[sName] = sDealId;
+            });
+
+            this._navigateToIntent("CommodityManagementDeal", "lookup", mParams);
+        },
+
+        navToSearchDeals: function () {
             this._navigateToIntent("CommodityManagementDeal", "lookup");
         },
 
@@ -5253,6 +5333,15 @@ if (dFrom && dTo) {
                 return y + "-" + mo + "-" + d;
             }
 
+            // Start/End date are Edm.String(14) timestamps: 'YYYYMMDD' + '000000' (HHmmss)
+            function _formatTicketTimestamp(dVal) {
+                if (!dVal || !(dVal instanceof Date) || isNaN(dVal.getTime())) { return null; }
+                var y = dVal.getFullYear();
+                var mo = String(dVal.getMonth() + 1).padStart(2, "0");
+                var d = String(dVal.getDate()).padStart(2, "0");
+                return y + mo + d + "000000";
+            }
+
             // 3. Build Items Payload
             var aPayloadItems = aItems.map(function (it) {
                 var oRowItem = {};
@@ -5266,10 +5355,11 @@ if (dFrom && dTo) {
                     if (sItemQty) { oRowItem[sItemQty] = String(parseFloat(it.schedqty)); }
                     if (sItemUom) { oRowItem[sItemUom] = it.scheduom; }
                     if (sItemPostDate) { oRowItem[sItemPostDate] = _formatTicketDate(it.postingDate, sItemPostDate, aItemProps); }
-                    if (sItemStartDate) { oRowItem[sItemStartDate] = _formatTicketDate(it.startDate, sItemStartDate, aItemProps); }
-                    if (sItemEndDate) { oRowItem[sItemEndDate] = _formatTicketDate(it.endDate, sItemEndDate, aItemProps); }
+                    if (sItemStartDate) { oRowItem[sItemStartDate] = _formatTicketTimestamp(it.startDate); }
+                    if (sItemEndDate) { oRowItem[sItemEndDate] = _formatTicketTimestamp(it.endDate); }
                 } else {
-                    // Fallback when no schema metadata is available: send dates as 'YYYY-MM-DD'
+                    // Fallback when no schema metadata is available: posting date as 'YYYY-MM-DD',
+                    // start/end as 'YYYYMMDD000000'
                     oRowItem = {
                         nomtk: it.nomtk,
                         nomitem: it.nomitem,
@@ -5280,8 +5370,8 @@ if (dFrom && dTo) {
                         schedqty: String(parseFloat(it.schedqty)),
                         scheduom: it.scheduom,
                         postingdate: _formatTicketDate(it.postingDate, null, []),
-                        startdate: _formatTicketDate(it.startDate, null, []),
-                        enddate: _formatTicketDate(it.endDate, null, [])
+                        startdate: _formatTicketTimestamp(it.startDate),
+                        enddate: _formatTicketTimestamp(it.endDate)
                     };
                 }
                 return oRowItem;
@@ -5508,7 +5598,7 @@ if (dFrom && dTo) {
         },
 
 
-        _navigateToIntent: function (sSemanticObject, sAction) {
+        _navigateToIntent: function (sSemanticObject, sAction, mParams) {
             // sap/ushell/Container is only loaded when running inside the FLP
             var Container = sap.ui.require("sap/ushell/Container");
             if (!Container) {
@@ -5525,6 +5615,9 @@ if (dFrom && dTo) {
                     action: sAction
                 }
             };
+            if (mParams) {
+                oTarget.params = mParams;
+            }
             var oComponent = this.getOwnerComponent();
             var oNavigation;
 

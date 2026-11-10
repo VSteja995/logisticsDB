@@ -109,7 +109,7 @@
                 <Button id="NomPnl2Btn048"
                         text="Cancel Nominations"
                         icon="sap-icon://decline"
-                        type="Reject" press="navToCreateNomination"/>
+                        type="Reject" press="onFeatureInProgress"/>
                 <Button id="NomPnl2Btn049"
                         text="Create Ticket"
                         icon="sap-icon://add"

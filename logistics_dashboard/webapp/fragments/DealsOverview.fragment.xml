@@ -6,22 +6,22 @@
     xmlns:f="sap.f">
 <Panel id="DlPnl1Pnl001" class="sapUiSmallMargin">
     <Title id="DlPnl1Ttl002" text="O/E Schedule" level="H3" class="sapUiTinyMargin" />
-            <HBox id="DlPnl1Hbx003"  alignItems="Center" justifyContent="SpaceBetween" class="filterContainer sapUiSmallMargin">
+            <HBox id="DlPnl1Hbx003" alignItems="Center" justifyContent="Start" class="oeFilters">
                     <Label id="DlPnl1Lbl004"  text="DateRange :"></Label>
                     <DateRangeSelection id="DlPnl1DRS005"
                         displayFormat="MM/dd/yyyy"
                         placeholder="MM/DD/YYYY - MM/DD/YYYY"
                         change=".onDealDateRangeChange" />
                     <Label id="DlPnl1Lbl006"  text="Mode :"></Label>
-                    <SegmentedButton id="DlPnl1SgB007" selectedKey="All" selectionChange=".onDealModeChange" >
+                    <Select id="DlPnl1SgB007" selectedKey="Truck" change=".onDealModeChange" width="8rem" class="oeModeSelect">
                         <items>
-                            <SegmentedButtonItem id="DlPnl1SBI007" key="All" text="All" icon="sap-icon://multiselect-all" />
-                            <SegmentedButtonItem id="DlPnl1SBI009" key="Truck" text="Truck" icon="sap-icon://shipping-status" />
-                            <SegmentedButtonItem id="DlPnl1SBI008" key="Train" text="Rail"  icon="sap-icon://cargo-train" />  
+                            <!-- <core:ListItem id="DlPnl1SBI007" key="All" text="All" icon="sap-icon://multiselect-all" /> -->
+                            <core:ListItem id="DlPnl1SBI009" key="Truck" text="Truck" icon="sap-icon://shipping-status" />
+                            <core:ListItem id="DlPnl1SBI008" key="Train" text="Rail" icon="sap-icon://cargo-train" />
                         </items>
-                    </SegmentedButton>
-                     <Label id="DlPnl1Lbl010"  text="Commodity :"></Label>
-                    <MultiComboBox id="DlPnl1Cbo011" placeholder="Select Commodity" width="100%" selectionChange=".onDealCommoditySelectionFinish" selectionFinish=".onDealCommoditySelectionFinish" items="{UniqDealCmdtyData>/UniqDealCmdtySet}">
+                    </Select>
+                     <Label id="DlPnl1Lbl010" text="Commodity :" class="oeFiltersPushRight"></Label>
+                    <MultiComboBox id="DlPnl1Cbo011" placeholder="Select Commodity" width="240px" selectionChange=".onDealCommoditySelectionFinish" selectionFinish=".onDealCommoditySelectionFinish" items="{UniqDealCmdtyData>/UniqDealCmdtySet}">
                         <items>
                             <core:Item id="DlPnl1Ite012" key="{UniqDealCmdtyData>Commodity}" text="{UniqDealCmdtyData>Commodity}"/>
                             <!-- <core:Item id="DlPnl1Ite013" key="SOYBNOIL" text="SOYBNOIL"/> -->
@@ -88,7 +88,7 @@
     
     <Button id="DlPnl2Btn037" text="Create Deal" icon="sap-icon://add" type="Emphasized" press="navToCreateDeals" />
     <Button id="DlPnl2Btn038" text="Edit Deal" icon="sap-icon://edit" type="Transparent" press="navToEditDeals"/>
-    <Button id="DlPnl2Btn039" text="Search Deal" icon="sap-icon://search" type="Transparent" press="navToEditDeals"/>
+    <Button id="DlPnl2Btn039" text="Search Deal" icon="sap-icon://search" type="Transparent" press="navToSearchDeals"/>
     <Button id="DlPnl2Btn040"  icon="sap-icon://refresh" type="Ghost"    press="onDealsRefresh"/>
 </OverflowToolbar>
 <VBox id="DlPnl2Vbx041" class="dealsFlexBody">
@@ -256,7 +256,7 @@
                 <Text id="DlPnl2Txt099" text="{DealDetailData>CounterPartyName}" />
                 <Text id="DlPnl2Txt100" text="{DealDetailData>DealType}" />
                 
-                <ObjectStatus id="DlPnl2Obj102" text="{DealDetailData>Status}" state="{= ${DealDetailData>Status} === 'Active' ? 'Success' : 'Warning'}" />
+                <ObjectStatus id="DlPnl2Obj102" inverted="true" text="{DealDetailData>Status}" state="{= ${DealDetailData>Status} === 'Active' ? 'Success' : 'Warning'}" />
                 <Text id="DlPnl2Txt103" text="{DealDetailData>ContractNumber}"/>
                
                 
