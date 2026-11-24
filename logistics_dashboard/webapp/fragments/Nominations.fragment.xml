@@ -2,15 +2,30 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     xmlns:f="sap.f"
-    xmlns:layout="sap.ui.layout">
+    xmlns:layout="sap.ui.layout"
+    xmlns:smartTable="sap.ui.comp.smarttable">
 
     <!-- ═══════════════════════════════════════════════════════
          PANEL 1 : Nomination Filters
          ═══════════════════════════════════════════════════════ -->
     <Panel id="NomPnl1Pnl001" class="sapUiTinyMargin">
+        <!-- Heading + Reset Filters / Hide Filters at the top right -->
+        <headerToolbar>
+            <OverflowToolbar id="NomPnl1FltBar">
+                <Title id="NomPnl1FltTtl" text="Filters"/>
+                <ToolbarSpacer id="NomPnl1FltSpc"/>
+                <Button id="NomPnl1FltReset" icon="sap-icon://reset" type="Transparent"
+                    tooltip="Reset all filters to their defaults" press=".onResetNomFilters"/>
+                <Button id="NomPnl1FltToggle" type="Transparent" press=".onToggleFilters"
+                    tooltip="{= ${view>/hideNomFilters} ? 'Show Filters' : 'Hide Filters' }"
+                    icon="{= ${view>/hideNomFilters} ? 'sap-icon://show' : 'sap-icon://hide' }">
+                    <customData><core:CustomData key="flag" value="hideNomFilters"/></customData>
+                </Button>
+            </OverflowToolbar>
+        </headerToolbar>
 
         <!-- Row 1: Deal ID | Nomination ID | Deal Type | Commodity | Location | Status  | Scheduled Date From | Scheduled Date To -->
-        <HBox id="NomPnl1Hbx002" alignItems="End" wrap="Wrap"
+        <HBox id="NomPnl1Hbx002" alignItems="End" wrap="Wrap" visible="{= !${view>/hideNomFilters} }"
               class="filterContainer sapUiSmallMargin">
 
             <VBox id="NomPnl1Vbx003" class="sapUiSmallMarginEnd">
@@ -82,14 +97,28 @@
         text="{UniqNomStatData>StatusDescription}" />
 
 </Select>
+
             </VBox>
-            <VBox id="NomPnl1Vbx039" class="sapUiSmallMarginEnd">
-            <Label id="_IDGenLabel24"  text="DateRange :"></Label>
-                    <DateRangeSelection id="_IDGenDateRangeSelection"
-                        displayFormat="MM/dd/yyyy"
-                        placeholder="MM/DD/YYYY - MM/DD/YYYY"
-                         change=".onNominationDateRangeChange" />
-            </VBox>
+            <!-- From Date + To Date always stay together on the same line -->
+            <HBox id="NomPnl1Hbx042" alignItems="End" wrap="NoWrap">
+                <VBox id="NomPnl1Vbx039" class="sapUiSmallMarginEnd">
+                <Label id="_IDGenLabel24"  text="From Date"></Label>
+                        <DatePicker id="NomPnl1DPFrom"
+                            displayFormat="MM/dd/yyyy"
+                            placeholder="MM/DD/YYYY"
+                            width="9.5rem"
+                            change=".onNominationDateRangeChange" />
+                </VBox>
+                
+                <VBox id="NomPnl1Vbx040" class="sapUiSmallMarginEnd">
+                <Label id="NomPnl1Lbl041"  text="To Date"></Label>
+                        <DatePicker id="NomPnl1DPTo"
+                            displayFormat="MM/dd/yyyy"
+                            placeholder="MM/DD/YYYY"
+                            width="9.5rem"
+                            change=".onNominationDateRangeChange" />
+                </VBox>
+            </HBox>
 
         </HBox>
 
@@ -122,90 +151,106 @@
             </OverflowToolbar>
         </headerToolbar>
         <VBox id="NomPnl2Vbx051" class="dealsFlexBody">
+            
+        <ScrollContainer id="NomPnl2Scr061" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
+            <smartTable:SmartTable id="NomPnl2Smt070"
+        entitySet="NomDetailsSet"
+        tableType="ResponsiveTable"
+        header="Nominations Details"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.NomPnl2Smt070Table"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
             <OverflowToolbar id="NomPnl2Tbr052" >
-                    <Title id="NomPnl2Ttl053" text="Nominations Details"/>
                     <ToolbarSpacer id="NomPnl2Too054" ></ToolbarSpacer>
                     <Button id="NomPnl2Btn060" icon="{= ${view>/isNomDetailsFullScreen} ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen'}" tooltip="{= ${view>/isNomDetailsFullScreen} ? 'Exit Full Screen' : 'Full Screen'}" type="Transparent" press=".onNominationTableToggleFullScreen"/>
 
                 </OverflowToolbar>
-        <ScrollContainer id="NomPnl2Scr061" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
-            <Table id="NomPnl2Tbl062"
+        </smartTable:customToolbar>
+<Table id="NomPnl2Tbl062"
              mode="MultiSelect"
               fixedLayout="false"
-               noDataText="No data"
-               items="{NomDetailsData>/NomDetailsSet}" sticky="ColumnHeaders,HeaderToolbar" >
+               noDataText="No data" sticky="ColumnHeaders,HeaderToolbar" growing="true" growingThreshold="100">
                 <columns>
-                    <Column id="NomPnl2Col065"          ><header><Text id="NomPnl2Txt066"           text="Nomination Key"/></header></Column>
-                    <Column id="NomPnl2Col063"      ><header><Text id="NomPnl2Txt064"       text="Deal Number"/></header></Column>             
-                    <Column id="NomPnl2Col067"         ><header><Text id="NomPnl2Txt068"          text="Nomination Item"/></header></Column>
-                    <Column id="NomPnl2Col067E"         ><header><Text id="NomPnl2Txt068E"          text="TransactionType"/></header></Column>    
-                    <Column id="NomPnl2Col099"    ><header><Text id="NomPnl2Txt100"     text="Counterparty"/></header></Column>
-                    <Column id="NomPnl2Col099e"    ><header><Text id="NomPnl2Txt100e"     text="BusinessPatnerName"/></header></Column>
-                    <Column id="NomPnl2Col073"          ><header><Text id="NomPnl2Txt074"           text="Ticket"/></header></Column>
-                    <Column id="NomPnl2Col075"          ><header><Text id="NomPnl2Txt076"           text="Ticket Item"/></header></Column>
-                    <Column id="NomPnl2Col075E"          ><header><Text id="NomPnl2Txt076e"           text="ScheduleMonth"/></header></Column>    
-                    <Column id="NomPnl2Col069"         ><header><Text id="NomPnl2Txt070"          text="Commodity"/></header></Column>
-                    <Column id="NomPnl2Col069E"         ><header><Text id="NomPnl2Txt070E"          text="CommodityName"/></header></Column>
-                    <Column id="NomPnl2Col101"       ><header><Text id="NomPnl2Txt102"        text="Contract Number"/></header></Column>
-                    <Column id="NomPnl2Col101E"       ><header><Text id="NomPnl2Txt102E"        text="Contract Number"/></header></Column>
-                    <Column id="NomPnl2Col071"          ><header><Text id="NomPnl2Txt072"           text="Status"/></header></Column>
-                    <Column id="NomPnl2Col071E"          ><header><Text id="NomPnl2Txt072E"           text="Status Discription"/></header></Column>
-                    <Column id="NomPnl2Col081"    ><header><Text id="NomPnl2Txt082"     text="Schedule Date"/></header></Column>
+                    <Column id="NomPnl2Col065"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "NominationKey", "leadingProperty": "NominationKey", "sortProperty": "NominationKey", "filterProperty": "NominationKey", "columnIndex": 0}'/></customData><header><Text id="NomPnl2Txt066"           text="Nomination Key"/></header></Column>
+                    <Column id="NomPnl2Col063"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "DealNumber", "leadingProperty": "DealNumber", "sortProperty": "DealNumber", "filterProperty": "DealNumber", "columnIndex": 1}'/></customData><header><Text id="NomPnl2Txt064"       text="Deal Number"/></header></Column>             
+                    <Column id="NomPnl2Col067"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "NominationItem", "leadingProperty": "NominationItem", "sortProperty": "NominationItem", "filterProperty": "NominationItem", "columnIndex": 2}'/></customData><header><Text id="NomPnl2Txt068"          text="Nomination Item"/></header></Column>
+                    <Column id="NomPnl2Col067E"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "TransactionType", "leadingProperty": "TransactionType", "sortProperty": "TransactionType", "filterProperty": "TransactionType", "columnIndex": 3}'/></customData><header><Text id="NomPnl2Txt068E"          text="TransactionType"/></header></Column>    
+                    <Column id="NomPnl2Col099"    ><customData><core:CustomData key="p13nData" value='\{"columnKey": "CounterParty", "leadingProperty": "CounterParty", "sortProperty": "CounterParty", "filterProperty": "CounterParty", "columnIndex": 4}'/></customData><header><Text id="NomPnl2Txt100"     text="Counterparty"/></header></Column>
+                    <Column id="NomPnl2Col099e"    ><customData><core:CustomData key="p13nData" value='\{"columnKey": "BusinessPartnerName", "leadingProperty": "BusinessPartnerName", "sortProperty": "BusinessPartnerName", "filterProperty": "BusinessPartnerName", "columnIndex": 5}'/></customData><header><Text id="NomPnl2Txt100e"     text="BusinessPatnerName"/></header></Column>
+                    <Column id="NomPnl2Col073"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketKey", "leadingProperty": "TicketKey", "sortProperty": "TicketKey", "filterProperty": "TicketKey", "columnIndex": 6}'/></customData><header><Text id="NomPnl2Txt074"           text="Ticket"/></header></Column>
+                    <Column id="NomPnl2Col075"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketItem", "leadingProperty": "TicketItem", "sortProperty": "TicketItem", "filterProperty": "TicketItem", "columnIndex": 7}'/></customData><header><Text id="NomPnl2Txt076"           text="Ticket Item"/></header></Column>
+                    <Column id="NomPnl2Col075E"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "SchedMonth", "leadingProperty": "SchedMonth", "sortProperty": "SchedMonth", "filterProperty": "SchedMonth", "columnIndex": 8}'/></customData><header><Text id="NomPnl2Txt076e"           text="ScheduleMonth"/></header></Column>    
+                    <Column id="NomPnl2Col069"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "Commodity", "leadingProperty": "Commodity", "sortProperty": "Commodity", "filterProperty": "Commodity", "columnIndex": 9}'/></customData><header><Text id="NomPnl2Txt070"          text="Commodity"/></header></Column>
+                    <Column id="NomPnl2Col069E"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "CommodityName", "leadingProperty": "CommodityName", "sortProperty": "CommodityName", "filterProperty": "CommodityName", "columnIndex": 10}'/></customData><header><Text id="NomPnl2Txt070E"          text="CommodityName"/></header></Column>
+                    <Column id="NomPnl2Col101"       ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ContractNumber", "leadingProperty": "ContractNumber", "sortProperty": "ContractNumber", "filterProperty": "ContractNumber", "columnIndex": 11}'/></customData><header><Text id="NomPnl2Txt102"        text="Contract Number"/></header></Column>
+                    <Column id="NomPnl2Col101E"       ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ContractItem", "leadingProperty": "ContractItem", "sortProperty": "ContractItem", "filterProperty": "ContractItem", "columnIndex": 12}'/></customData><header><Text id="NomPnl2Txt102E"        text="Contract Number"/></header></Column>
+                    <Column id="NomPnl2Col071"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "Status", "leadingProperty": "Status", "sortProperty": "Status", "filterProperty": "Status", "columnIndex": 13}'/></customData><header><Text id="NomPnl2Txt072"           text="Status"/></header></Column>
+                    <Column id="NomPnl2Col071E"          ><customData><core:CustomData key="p13nData" value='\{"columnKey": "StatusDescription", "leadingProperty": "StatusDescription", "sortProperty": "StatusDescription", "filterProperty": "StatusDescription", "columnIndex": 14}'/></customData><header><Text id="NomPnl2Txt072E"           text="Status Discription"/></header></Column>
+                    <Column id="NomPnl2Col081"    ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleDate", "leadingProperty": "ScheduleDate", "sortProperty": "ScheduleDate", "filterProperty": "ScheduleDate", "columnIndex": 15}'/></customData><header><Text id="NomPnl2Txt082"     text="Schedule Date"/></header></Column>
 
-                    <Column id="NomPnl2Col081E"    ><header><Text id="NomPnl2Txt082E"     text="Contract Patner"/></header></Column>
-                     <Column id="NomPnl2Col083"      ><header><Text id="NomPnl2Txt084"       text="Loaction ID"/></header></Column>
-                    <Column id="NomPnl2Col085"        ><header><Text id="NomPnl2Txt086"         text="Loaction"/></header></Column>
+                    <Column id="NomPnl2Col081E"    ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ContractPartner", "leadingProperty": "ContractPartner", "sortProperty": "ContractPartner", "filterProperty": "ContractPartner", "columnIndex": 16}'/></customData><header><Text id="NomPnl2Txt082E"     text="Contract Patner"/></header></Column>
+                     <Column id="NomPnl2Col083"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "Locationid", "leadingProperty": "Locationid", "sortProperty": "Locationid", "filterProperty": "Locationid", "columnIndex": 17}'/></customData><header><Text id="NomPnl2Txt084"       text="Loaction ID"/></header></Column>
+                    <Column id="NomPnl2Col085"        ><customData><core:CustomData key="p13nData" value='\{"columnKey": "LocationName", "leadingProperty": "LocationName", "sortProperty": "LocationName", "filterProperty": "LocationName", "columnIndex": 18}'/></customData><header><Text id="NomPnl2Txt086"         text="Loaction"/></header></Column>
 
-                    <Column id="NomPnl2Col091"      ><header><Text id="NomPnl2Txt092"       text=" Schedule Qty"/></header></Column>
-                    <Column id="NomPnl2Col093"             ><header><Text id="NomPnl2Txt094"              text="Actualized Qunatity"/></header></Column>
-                    <Column id="NomPnl2Col091F"      ><header><Text id="NomPnl2Txt092F"       text="UOM"/></header></Column>
-                    <Column id="NomPnl2Col091G"      ><header><Text id="NomPnl2Txt092G"       text="AUOM"/></header></Column>
-                    <Column id="NomPnl2Col091D"      ><header><Text id="NomPnl2Txt092d"       text="Demand Product"/></header></Column>
-                    <Column id="NomPnl2Col091S"      ><header><Text id="NomPnl2Txt092s"       text="Scheduled product"/></header></Column>
+                    <Column id="NomPnl2Col091"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduledQuantity", "leadingProperty": "ScheduledQuantity", "sortProperty": "ScheduledQuantity", "filterProperty": "ScheduledQuantity", "columnIndex": 19}'/></customData><header><Text id="NomPnl2Txt092"       text=" Schedule Qty"/></header></Column>
+                    <Column id="NomPnl2Col093"             ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ActualScheduleQuantity", "leadingProperty": "ActualScheduleQuantity", "sortProperty": "ActualScheduleQuantity", "filterProperty": "ActualScheduleQuantity", "columnIndex": 20}'/></customData><header><Text id="NomPnl2Txt094"              text="Actualized Qunatity"/></header></Column>
+                    <Column id="NomPnl2Col091F"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "Uom", "leadingProperty": "Uom", "sortProperty": "Uom", "filterProperty": "Uom", "columnIndex": 21}'/></customData><header><Text id="NomPnl2Txt092F"       text="UOM"/></header></Column>
+                    <Column id="NomPnl2Col091G"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "AUom", "leadingProperty": "AUom", "sortProperty": "AUom", "filterProperty": "AUom", "columnIndex": 22}'/></customData><header><Text id="NomPnl2Txt092G"       text="AUOM"/></header></Column>
+                    <Column id="NomPnl2Col091D"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "DemandProduct", "leadingProperty": "DemandProduct", "sortProperty": "DemandProduct", "filterProperty": "DemandProduct", "columnIndex": 23}'/></customData><header><Text id="NomPnl2Txt092d"       text="Demand Product"/></header></Column>
+                    <Column id="NomPnl2Col091S"      ><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleProduct", "leadingProperty": "ScheduleProduct", "sortProperty": "ScheduleProduct", "filterProperty": "ScheduleProduct", "columnIndex": 24}'/></customData><header><Text id="NomPnl2Txt092s"       text="Scheduled product"/></header></Column>
 
-                    <Column id="NomPnl2Col095"         ><header><Text id="NomPnl2Txt096"          text="Carrier"/></header></Column>
-                    <Column id="NomPnl2Col095E"         ><header><Text id="NomPnl2Txt096E"          text="CarrierName"/></header></Column>                    
+                    <Column id="NomPnl2Col095"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "Carrier", "leadingProperty": "Carrier", "sortProperty": "Carrier", "filterProperty": "Carrier", "columnIndex": 25}'/></customData><header><Text id="NomPnl2Txt096"          text="Carrier"/></header></Column>
+                    <Column id="NomPnl2Col095E"         ><customData><core:CustomData key="p13nData" value='\{"columnKey": "CarrierName", "leadingProperty": "CarrierName", "sortProperty": "CarrierName", "filterProperty": "CarrierName", "columnIndex": 26}'/></customData><header><Text id="NomPnl2Txt096E"          text="CarrierName"/></header></Column>                    
                 </columns>
 <items>
         <ColumnListItem id="_IDGenColumnListItem1">
             <cells>
-    <Text id="_IDGenText109" text="{NomDetailsData>NominationKey}" />
-    <Text id="_IDGenText69" text="{NomDetailsData>DealNumber}" />
-    <Text id="_IDGenText110" text="{NomDetailsData>NominationItem}" />
-    <Text id="_IDGenText132" text="{NomDetailsData>TransactionType}" />
-    <Text id="_IDGenText149" text="{NomDetailsData>CounterParty}" />
-    <Text id="_IDGenText150" text="{NomDetailsData>BusinessPartnerName}" />
-    <Text id="_IDGenText151" text="{NomDetailsData>TicketKey}" />
-    <Text id="_IDGenText152" text="{NomDetailsData>TicketItem}" />
-    <Text id="_IDGenText153" text="{NomDetailsData>SchedMonth}" />
-    <Text id="_IDGenText154" text="{NomDetailsData>Commodity}" />
-    <Text id="_IDGenText155" text="{NomDetailsData>CommodityName}" />
-    <Text id="_IDGenText156" text="{NomDetailsData>ContractNumber}" />
-    <Text id="_IDGenText157" text="{NomDetailsData>ContractItem}" />
-    <Text id="_IDGenText158" text="{NomDetailsData>Status}" />
-    <Text id="_IDGenText159" text="{NomDetailsData>StatusDescription}" />
+    <Text id="_IDGenText109" text="{NominationKey}" />
+    <Text id="_IDGenText69" text="{DealNumber}" />
+    <Text id="_IDGenText110" text="{NominationItem}" />
+    <Text id="_IDGenText132" text="{TransactionType}" />
+    <Text id="_IDGenText149" text="{CounterParty}" />
+    <Text id="_IDGenText150" text="{BusinessPartnerName}" />
+    <Text id="_IDGenText151" text="{TicketKey}" />
+    <Text id="_IDGenText152" text="{TicketItem}" />
+    <Text id="_IDGenText153" text="{SchedMonth}" />
+    <Text id="_IDGenText154" text="{Commodity}" />
+    <Text id="_IDGenText155" text="{CommodityName}" />
+    <Text id="_IDGenText156" text="{ContractNumber}" />
+    <Text id="_IDGenText157" text="{ContractItem}" />
+    <Text id="_IDGenText158" text="{Status}" />
+    <Text id="_IDGenText159" text="{StatusDescription}" />
       <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText160" text="{
-                path: 'NomDetailsData>ScheduleDate',
+                path: 'ScheduleDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }" />
-    <Text id="_IDGenText161" text="{NomDetailsData>ContractPartner}" />
-    <Text id="_IDGenText162" text="{NomDetailsData>Locationid}" />
-    <Text id="_IDGenText163" text="{NomDetailsData>LocationName}" />
-    <Text id="_IDGenText209" text="{NomDetailsData>ScheduledQuantity}" />
-    <Text id="_IDGenText210" text="{NomDetailsData>ActualScheduleQuantity}" />
-    <Text id="_IDGenText211" text="{NomDetailsData>Uom}" />
-    <Text id="_IDGenText212" text="{NomDetailsData>AUom}" />
-    <Text id="_IDGenText213" text="{NomDetailsData>DemandProduct}" />
-    <Text id="_IDGenText214" text="{NomDetailsData>ScheduleProduct}" />
-    <Text id="_IDGenText215" text="{NomDetailsData>Carrier}" />
-    <Text id="_IDGenText216" text="{NomDetailsData>CarrierName}" />
+    <Text id="_IDGenText161" text="{ContractPartner}" />
+    <Text id="_IDGenText162" text="{Locationid}" />
+    <Text id="_IDGenText163" text="{LocationName}" />
+    <Text id="_IDGenText209" text="{ScheduledQuantity}" />
+    <Text id="_IDGenText210" text="{ActualScheduleQuantity}" />
+    <Text id="_IDGenText211" text="{Uom}" />
+    <Text id="_IDGenText212" text="{AUom}" />
+    <Text id="_IDGenText213" text="{DemandProduct}" />
+    <Text id="_IDGenText214" text="{ScheduleProduct}" />
+    <Text id="_IDGenText215" text="{Carrier}" />
+    <Text id="_IDGenText216" text="{CarrierName}" />
 </cells>
         </ColumnListItem>
     </items>
       </Table>
+    </smartTable:SmartTable>
         </ScrollContainer>
     </VBox>
     </Panel>
@@ -240,20 +285,35 @@
             </OverflowToolbar>
         </headerToolbar>
         <VBox id="NomPnl3Vbx126" class="dealsFlexBody">
+            
+            <ScrollContainer id="NomPnl3Scr136" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
+            <smartTable:SmartTable id="NomPnl3Smt150"
+        entitySet="TicketDetailsSet"
+        tableType="ResponsiveTable"
+        header="Ticket Details"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.NomPnl3Smt150Table"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
             <OverflowToolbar id="NomPnl3Tbr127" >
-             <Title id="NomPnl3Ttl128" text="Ticket Details"/>
                 <ToolbarSpacer id="NomPnl3Too129" ></ToolbarSpacer>
                 <Button id="NomPnl3Btn135" icon="{= ${view>/isTicketDetailsFullScreen} ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen'}" tooltip="{= ${view>/isTicketDetailsFullScreen} ? 'Exit Full Screen' : 'Full Screen'}" type="Transparent" press=".onTicketTableToggleFullScreen"/>
             </OverflowToolbar>
-            <ScrollContainer id="NomPnl3Scr136" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
-            <Table id="NomPnl3Tbl137" 
+        </smartTable:customToolbar>
+<Table id="NomPnl3Tbl137" 
             mode="MultiSelect"
              fixedLayout="false"
-              noDataText="No data"
-              items="{TicketDetailsData>/TicketDetailsSet}" sticky="ColumnHeaders,HeaderToolbar">
+              noDataText="No data" sticky="ColumnHeaders,HeaderToolbar" growing="true" growingThreshold="100">
                <columns>
 
-        <Column id="NomPnl3Col138">
+        <Column id="NomPnl3Col138"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketKey", "leadingProperty": "TicketKey", "sortProperty": "TicketKey", "filterProperty": "TicketKey", "columnIndex": 0}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt139"
@@ -261,7 +321,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col140">
+        <Column id="NomPnl3Col140"><customData><core:CustomData key="p13nData" value='\{"columnKey": "NomDocNumber", "leadingProperty": "NomDocNumber", "sortProperty": "NomDocNumber", "filterProperty": "NomDocNumber", "columnIndex": 1}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt141"
@@ -269,7 +329,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col142">
+        <Column id="NomPnl3Col142"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketItem", "leadingProperty": "TicketItem", "sortProperty": "TicketItem", "filterProperty": "TicketItem", "columnIndex": 2}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt143"
@@ -277,7 +337,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col144">
+        <Column id="NomPnl3Col144"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketExtNumber", "leadingProperty": "TicketExtNumber", "sortProperty": "TicketExtNumber", "filterProperty": "TicketExtNumber", "columnIndex": 3}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt145"
@@ -285,7 +345,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col146">
+        <Column id="NomPnl3Col146"><customData><core:CustomData key="p13nData" value='\{"columnKey": "NomDocItem", "leadingProperty": "NomDocItem", "sortProperty": "NomDocItem", "filterProperty": "NomDocItem", "columnIndex": 4}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt147"
@@ -293,7 +353,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col148">
+        <Column id="NomPnl3Col148"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketVersion", "leadingProperty": "TicketVersion", "sortProperty": "TicketVersion", "filterProperty": "TicketVersion", "columnIndex": 5}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt149"
@@ -301,7 +361,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col150">
+        <Column id="NomPnl3Col150"><customData><core:CustomData key="p13nData" value='\{"columnKey": "LocationId", "leadingProperty": "LocationId", "sortProperty": "LocationId", "filterProperty": "LocationId", "columnIndex": 6}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt151"
@@ -309,7 +369,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col152">
+        <Column id="NomPnl3Col152"><customData><core:CustomData key="p13nData" value='\{"columnKey": "VehicleId", "leadingProperty": "VehicleId", "sortProperty": "VehicleId", "filterProperty": "VehicleId", "columnIndex": 7}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt153"
@@ -317,7 +377,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col154">
+        <Column id="NomPnl3Col154"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketQuantity", "leadingProperty": "TicketQuantity", "sortProperty": "TicketQuantity", "filterProperty": "TicketQuantity", "columnIndex": 8}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt155"
@@ -325,7 +385,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col156">
+        <Column id="NomPnl3Col156"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketMaterial", "leadingProperty": "TicketMaterial", "sortProperty": "TicketMaterial", "filterProperty": "TicketMaterial", "columnIndex": 9}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt157"
@@ -333,7 +393,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col158">
+        <Column id="NomPnl3Col158"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketPostingDate", "leadingProperty": "TicketPostingDate", "sortProperty": "TicketPostingDate", "filterProperty": "TicketPostingDate", "columnIndex": 10}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt159"
@@ -341,7 +401,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col160">
+        <Column id="NomPnl3Col160"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketStartDateTime", "leadingProperty": "TicketStartDateTime", "sortProperty": "TicketStartDateTime", "filterProperty": "TicketStartDateTime", "columnIndex": 11}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt161"
@@ -349,7 +409,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col162">
+        <Column id="NomPnl3Col162"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketEndDateTime", "leadingProperty": "TicketEndDateTime", "sortProperty": "TicketEndDateTime", "filterProperty": "TicketEndDateTime", "columnIndex": 12}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt163"
@@ -357,7 +417,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col164">
+        <Column id="NomPnl3Col164"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketCreatedBy", "leadingProperty": "TicketCreatedBy", "sortProperty": "TicketCreatedBy", "filterProperty": "TicketCreatedBy", "columnIndex": 13}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt165"
@@ -365,7 +425,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col166">
+        <Column id="NomPnl3Col166"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketChangedDate", "leadingProperty": "TicketChangedDate", "sortProperty": "TicketChangedDate", "filterProperty": "TicketChangedDate", "columnIndex": 14}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt167"
@@ -387,60 +447,60 @@
                 <!-- 1 -->
                 <Text
                     id="NomPnl3Txt169"
-                    text="{TicketDetailsData>TicketKey}"/>
+                    text="{TicketKey}"/>
 
                 <!-- 2 -->
                 <Text
                     id="NomPnl3Txt170"
-                    text="{TicketDetailsData>NomDocNumber}"/>
+                    text="{NomDocNumber}"/>
 
                 <!-- 3 -->
                 <Text
                     id="NomPnl3Txt171"
-                    text="{TicketDetailsData>TicketItem}"/>
+                    text="{TicketItem}"/>
 
                 <!-- 4 -->
                 <Text
                     id="NomPnl3Txt172"
-                    text="{TicketDetailsData>TicketExtNumber}"/>
+                    text="{TicketExtNumber}"/>
 
                 <!-- 5 -->
                 <Text
                     id="NomPnl3Txt172a"
-                    text="{TicketDetailsData>NomDocItem}"/>
+                    text="{NomDocItem}"/>
 
                 <!-- 6 -->
                 <Text
                     id="NomPnl3Txt173"
-                    text="{TicketDetailsData>TicketVersion}"/>
+                    text="{TicketVersion}"/>
 
                 <!-- 7 -->
                 <Text
                     id="NomPnl3Txt174"
-                    text="{TicketDetailsData>LocationId}"/>
+                    text="{LocationId}"/>
 
                 <!-- 8 -->
                 <Text
                     id="NomPnl3Txt175"
-                    text="{TicketDetailsData>VehicleId}"/>
+                    text="{VehicleId}"/>
 
                 <!-- 9 -->
                 <Text
                     id="NomPnl3Txt176"
-                    text="{TicketDetailsData>TicketQuantity}"/>
+                    text="{TicketQuantity}"/>
 
                 <!-- 10 -->
                 <Text
                     id="NomPnl3Txt177"
-                    text="{TicketDetailsData>TicketMaterial}"/>
+                    text="{TicketMaterial}"/>
 
                 <!-- 11 -->
                 <Text core:require="{DateType: 'sap/ui/model/type/Date'}"
                     id="NomPnl3Txt178" text="{
-                path: 'TicketDetailsData>TicketPostingDate',
+                path: 'TicketPostingDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }"/>
 
@@ -448,11 +508,11 @@
                 <Text core:require="{DateType: 'sap/ui/model/type/Date'}"
                     id="NomPnl3Txt179"
                      text="{
-                path: 'TicketDetailsData>TicketStartDateTime',
+                path: 'TicketStartDateTime',
                 type: 'DateType',
                 formatOptions: {
                       source: { pattern: 'yyyyMMddHHmmss' },
-                      pattern: 'yyyy/MMM/dd'
+                      pattern: 'yyyy/MM/dd'
                       }
                       }"/>
 
@@ -460,27 +520,27 @@
                 <Text core:require="{DateType: 'sap/ui/model/type/Date'}"
                     id="NomPnl3Txt180"
                      text="{
-                path: 'TicketDetailsData>TicketEndDateTime',
+                path: 'TicketEndDateTime',
                 type: 'DateType',
                 formatOptions: {
                       source: { pattern: 'yyyyMMddHHmmss' },
-                      pattern: 'yyyy/MMM/dd'
+                      pattern: 'yyyy/MM/dd'
                       }
                       }"/>
 
                 <!-- 14 -->
                 <Text
                     id="NomPnl3Txt181"
-                    text="{TicketDetailsData>TicketCreatedBy}"/>
+                    text="{TicketCreatedBy}"/>
 
                 <!-- 15 -->
                 <Text core:require="{DateType: 'sap/ui/model/type/Date'}"
                     id="NomPnl3Txt182"
                           text="{
-                path: 'TicketDetailsData>TicketChangedDate',
+                path: 'TicketChangedDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }"/>
 
@@ -491,6 +551,7 @@
     </items>
 
             </Table>
+    </smartTable:SmartTable>
         </ScrollContainer>
         </VBox>
     </Panel>

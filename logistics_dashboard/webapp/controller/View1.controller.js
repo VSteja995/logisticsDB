@@ -10,14 +10,17 @@ sap.ui.define([
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
     "sap/ui/core/Element",
-    "sap/base/Log"
+    "sap/base/Log",
+    "sap/ui/model/Sorter"
 ], function (Controller, JSONModel, LayoutHelper, MessageToast, MessageBox, Filter, FilterOperator, Fragment,
-    SelectDialog, StandardListItem, Element, Log) {
+    SelectDialog, StandardListItem, Element, Log, Sorter) {
     "use strict";
 
     // Startup parameter name(s) the external deal app (CommodityManagementDeal-lookup) uses
     // for the Deal Number filter. Must match the target app's filter property name exactly.
     var DEAL_NAV_PARAM_NAMES = ["CmmdtyMgmtDeal", "DealNumber"];
+
+    var DEAL_DETAIL_ROUTE = "&/Deal/Details/?id={0}";
 
     // ── Pure Date & Type Utility Helpers ─────────────────────────────────────
     function _parseDate(vDate) {
@@ -97,6 +100,57 @@ sap.ui.define([
             document.body.classList.remove("fullScreenLock");
         },
 
+        // ── Side navigation (replaces the old top IconTabBar) ────────────────
+        // Menu key -> ScrollContainer that holds that screen's fragment.
+        _mSideNavPages: {
+            deals: "MainPnlScr010",
+            position: "MainPnlScr012",
+            nominations: "MainPnlScr014"
+        },
+
+        onSideNavSelect: function (oEvent) {
+            var oItem = oEvent.getParameter("item");
+            var sKey = oItem && oItem.getKey();
+            if (sKey === "collapse") {
+                // "Collapse" is an action, not a screen: toggle and keep the current screen selected
+                this.onToggleSideNav();
+                this.byId("MainPnlSideNav007").setSelectedKey(this._sSideNavKey || "deals");
+                return;
+            }
+            this._showSideNavPage(sKey);
+        },
+
+        _showSideNavPage: function (sKey) {
+            var sPageId = this._mSideNavPages[sKey];
+            var oNav = this.byId("MainPnlNav009");
+            var oPage = sPageId && this.byId(sPageId);
+            if (oNav && oPage) {
+                this._sSideNavKey = sKey;
+                oNav.to(oPage);
+            }
+        },
+
+        onToggleSideNav: function () {
+            var oSideNav = this.byId("MainPnlSideNav007");
+            if (!oSideNav) {
+                return;
+            }
+            var bExpanded = !oSideNav.getExpanded();
+            oSideNav.setExpanded(bExpanded);
+            var oToggle = this.byId("MainPnlNavCollapse");
+            if (oToggle) {
+                // Collapsed: arrow only, so no "Expand" label spills over the page; tooltip explains it
+                oToggle.setText(bExpanded ? "Collapse" : "");
+                oToggle.setTooltip(bExpanded ? "" : "Expand menu");
+                oToggle.setIcon(bExpanded ? "sap-icon://navigation-left-arrow" : "sap-icon://navigation-right-arrow");
+            }
+            // Drop focus from the menu so UI5 does not keep an item's label popped out
+            var oNavDom = oSideNav.getDomRef();
+            if (oNavDom && document.activeElement && oNavDom.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        },
+
         onInit() {
             // Always use compact density (smaller rows, inputs, buttons) — the launchpad
             // otherwise picks cozy, which shows far less data per screen
@@ -114,6 +168,7 @@ sap.ui.define([
                 fromDate: null,
                 toDate: null,
                 commodityKeys: [],
+                materialGroupKeys: [],
                 motKey: "01"   // default MoT = Truck
             };
             this._oPosFilterState = {
@@ -126,11 +181,27 @@ sap.ui.define([
             // Initialise JSON models for both controls
             var oUniqDealCmdtyModel = new JSONModel({ UniqDealCmdtySet: [] });
             this.getView().setModel(oUniqDealCmdtyModel, "UniqDealCmdtyData");
+            // Commodity filter (Deals Overview) = MaterialDesc of the selected Material Group(s)
+            var oMatDescModel = new JSONModel({ MaterialDescSet: [] });
+            oMatDescModel.setSizeLimit(10000);
+            this.getView().setModel(oMatDescModel, "MaterialDescData");
+            this._iMatDescRequestId = 0;
+
+            // Material Group / Materials: search by code (numeric) or name (alphabetic)
+            this._setupCodeAndNameSearch("MainPnlFra011--_IDGenMultiComboBox");
+            this._setupCodeAndNameSearch("MainPnlFra011--DlPnl1Cbo011");
+
+            // Material Group value help (Deals Overview)
+            var oMatGrpModel = new JSONModel({ MaterialGroupSet: [] });
+            oMatGrpModel.setSizeLimit(10000); // default limit of 100 would cut the list
+            this.getView().setModel(oMatGrpModel, "MaterialGroupData");
+            this._loadMaterialGroups();
 
             var oDealQtyMotModel = new JSONModel({ DealQtyMotSet: [] });
             this.getView().setModel(oDealQtyMotModel, "dealQtyMotData");
 
             var oDealDetailModel = new JSONModel({ DealDetailSet: [] , hasMore: false });
+            oDealDetailModel.setSizeLimit(100000); // default 100 would cut the table on long date ranges
             this.getView().setModel(oDealDetailModel, "DealDetailData");
             // Pagination tracking state for DealDetail
             this._sNextDealUrl = null;
@@ -212,6 +283,9 @@ this._oNomFilterState = {
             var oPosSmryModel = new JSONModel({ PosSmrySet: [] });
             this.getView().setModel(oPosSmryModel, "PosSmryData");
 
+            // Mode of Transport dropdown items (loaded from /ModeOfTransport(...)/Set)
+            this.getView().setModel(new JSONModel({ DealModes: [], PosModes: [] }), "ModeData");
+
             var oMatchPosModel = new JSONModel({ MatchPosSet: [] });
             this.getView().setModel(oMatchPosModel, "MatchPosData");
 
@@ -224,6 +298,29 @@ this._oNomFilterState = {
             // Local UI state for view-level toggles (e.g. Deals table full screen)
             var oViewModel = new JSONModel({ isTableFullScreen: false });
             this.getView().setModel(oViewModel, "view");
+
+                var oComponentData =
+        this.getOwnerComponent().getComponentData();
+
+    var oStartupParameters =
+        oComponentData &&
+        oComponentData.startupParameters;
+
+    var sDealId =
+        oStartupParameters &&
+        oStartupParameters.DealId &&
+        oStartupParameters.DealId[0];
+
+    if (sDealId) {
+
+        console.log("Received Deal ID:", sDealId);
+
+        this.getOwnerComponent()
+            .getRouter()
+            .navTo("DealObject", {
+                dealId: sDealId
+            });
+    }
 
         },
 
@@ -299,8 +396,12 @@ if (!this._bDefaultNominationInitialized) {
     // 3. Get controls from DealsOverview fragment
     // =====================================================
 
-    var oDateRange = this.byId(
-        "MainPnlFra011--DlPnl1DRS005"
+    var oFromDate = this.byId(
+        "MainPnlFra011--DlPnl1DPFrom"
+    );
+
+    var oToDate = this.byId(
+        "MainPnlFra011--DlPnl1DPTo"
     );
 
     var oMode = this.byId(
@@ -312,16 +413,15 @@ if (!this._bDefaultNominationInitialized) {
     // 4. Set Date Range
     // =====================================================
 
-    if (oDateRange) {
+    if (oFromDate && oToDate) {
 
-        oDateRange.setDateValue(dFromDate);
-        oDateRange.setSecondDateValue(dToday);
+        this._setDealFromToDates(dFromDate, dToday);
 
         Log.debug("Default Date Range set:", [dFromDate, dToday].join(" "));
 
     } else {
 
-        Log.error("DateRangeSelection not found");
+        Log.error("From / To Date pickers not found");
 
         return;
     }
@@ -333,9 +433,11 @@ if (!this._bDefaultNominationInitialized) {
 
     if (oMode) {
 
-        oMode.setSelectedKey("Truck");
+        oMode.setSelectedKey("01");   // 01 = Truck / Road (items come from the backend)
 
-        Log.debug("Default Mode set: Truck");
+        Log.debug("Default Mode set: 01");
+
+        this._loadModesOfTransport("deal", dFromDate, dToday);
 
     } else {
 
@@ -406,10 +508,6 @@ _initializeDefaultPlanningFilters: function () {
     // 3. Get Logistics Planning controls
     // =====================================================
 
-    var oDateRange = this.byId(
-        "MainPnlFra013--dateDrs"
-    );
-
     var oMode = this.byId(
         "MainPnlFra013--modeSeg"
     );
@@ -419,24 +517,21 @@ _initializeDefaultPlanningFilters: function () {
     // 4. Set default date range & mode in UI
     // =====================================================
 
-    if (oDateRange) {
-
-        oDateRange.setDateValue(dFromDate);
-
-        oDateRange.setSecondDateValue(dToday);
+    if (this._setFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp", dFromDate, dToday)) {
 
         Log.debug("Default Logistics Date Range set:", [dFromDate, dToday].join(" "));
 
     } else {
 
-        Log.error("Logistics DateRangeSelection not found");
+        Log.error("Logistics From / To Date pickers not found");
 
         return;
     }
 
     if (oMode) {
-        oMode.setSelectedKey("Truck");
-        Log.debug("Default Logistics Mode set: Truck");
+        oMode.setSelectedKey("01");   // 01 = Truck / Road (items come from the backend)
+        Log.debug("Default Logistics Mode set: 01");
+        this._loadModesOfTransport("pos", this._oPosFilterState.fromDate, this._oPosFilterState.toDate);
     }
 
 
@@ -500,26 +595,17 @@ _initializeDefaultNominationFilters: function () {
     // 3. Get Nomination DateRangeSelection
     // =====================================================
 
-    var oDateRange = this.byId(
-      "MainPnlFra015--_IDGenDateRangeSelection"
-    );
-
-
     // =====================================================
-    // 4. Set default date range in UI
+    // 4. Set default From / To Date in UI
     // =====================================================
 
-    if (oDateRange) {
-
-        oDateRange.setDateValue(dFromDate);
-
-        oDateRange.setSecondDateValue(dToday);
+    if (this._setFromToDates("MainPnlFra015--NomPnl1DPFrom", "MainPnlFra015--NomPnl1DPTo", dFromDate, dToday)) {
 
         Log.debug("Default Nomination Date Range set:", [dFromDate, dToday].join(" "));
 
     } else {
 
-        Log.error("Nomination DateRangeSelection not found");
+        Log.error("Nomination From / To Date pickers not found");
 
         return;
     }
@@ -715,41 +801,790 @@ _loadNominationDropdownData: function () {
         //  DEALS OVERVIEW TAB — Filter Handlers
         // ══════════════════════════════════════════════════════════════════════
 
-        onDealDateRangeChange: function (oEvent) {
-            var oDRS  = oEvent.getSource();
-            var dFrom = oDRS.getDateValue();
-            var dTo   = oDRS.getSecondDateValue();
+        // ── SmartTables in Logistics Planning and Nominations ─────────────────
+        // Local SmartTable id -> how that table loads.
+        //   params    : parameterised CDS view (the From / To dates go in the URL)
+        //   tab       : which From / To dates to use ("pos" = Logistics Planning, "nom" / "ticket" = Nominations)
+        //   cmdtyMot  : apply the Logistics Planning Commodity + Mode filters
+        //   nomFilters: apply the Nominations Deal ID / Nomination ID / Commodity / Location / Status filters
+        //   sort      : default sort when the user has not chosen one ("newest first")
+        _mSmartTableCfg: {
+            entSmt:        { prefix: "MainPnlFra013--", tab: "pos", params: "/EntDetails", cmdtyMot: true },
+            oblSmt:        { prefix: "MainPnlFra013--", tab: "pos", params: "/OblDetails", cmdtyMot: true },
+            invSmt:        { prefix: "MainPnlFra013--", tab: "pos" },
+            monthSmt:      { prefix: "MainPnlFra013--", tab: "pos", params: "/PositionsSummary" },
+            matchSmt:      { prefix: "MainPnlFra013--", tab: "pos", cmdtyMot: true, sort: ["CreatedAt", true] },
+            NomPnl2Smt070: { prefix: "MainPnlFra015--", tab: "nom", params: "/NomDetails", nomFilters: true, sort: ["NominationKey", true] },
+            NomPnl3Smt150: { prefix: "MainPnlFra015--", tab: "ticket", params: "/TicketDetails", sort: ["TicketKey", true] }
+        },
 
-            if (dFrom && dTo && dFrom > dTo) {
-                oDRS.setValueState("Error");
-                oDRS.setValueStateText("'From' date must not be after 'To' date.");
+        // From / To dates a SmartTable should load with
+        _getSmartTableDates: function (sTab) {
+            var oPos = this._oPosFilterState || {};
+            var oNom = this._oNomFilterState || {};
+            if (sTab === "pos") {
+                return this._oPosSmtDates || { from: oPos.fromDate, to: oPos.toDate };
+            }
+            if (sTab === "ticket") {
+                return this._oTicketSmtDates || { from: oNom.fromDate, to: oNom.toDate };
+            }
+            return this._oNomSmtDates || { from: oNom.fromDate, to: oNom.toDate };
+        },
+
+        // Sets /Entity(p_FromDate=..,p_ToDate=..)/Set for parameterised tables. false = no dates yet
+        _setSmartTablePath: function (oSmt, oCfg) {
+            if (!oCfg.params) {
+                return true;
+            }
+            var oDates = this._getSmartTableDates(oCfg.tab);
+            if (!oDates.from || !oDates.to) {
+                return false;
+            }
+            oSmt.setTableBindingPath(this.getView().getModel().createKey(oCfg.params, {
+                p_FromDate: this._formatODataDate(oDates.from),
+                p_ToDate:   this._formatODataDate(oDates.to)
+            }) + "/Set");
+            return true;
+        },
+
+        // Reloads one SmartTable (waits until it has read the metadata, if needed)
+        _rebindSmartTable: function (sKey) {
+            var oCfg = this._mSmartTableCfg[sKey];
+            var oSmt = oCfg && (this.byId(oCfg.prefix + sKey) || this.byId(sKey));
+            if (!oSmt) {
                 return;
             }
-            oDRS.setValueState("None");
+            this._mSmtWaiting = this._mSmtWaiting || {};
+            var fnRebind = function () {
+                this._mSmtWaiting[sKey] = false;
+                if (this._setSmartTablePath(oSmt, oCfg)) {
+                    oSmt.rebindTable(true);
+                }
+            }.bind(this);
+            if (oSmt.isInitialised && oSmt.isInitialised()) {
+                fnRebind();
+            } else if (!this._mSmtWaiting[sKey]) {
+                this._mSmtWaiting[sKey] = true;
+                oSmt.attachEventOnce("initialise", fnRebind);
+            }
+        },
+
+        // Fired by every Planning / Nominations SmartTable before it loads
+        // (also after sort / filter / view changes in the table itself)
+        onSmartTableBeforeRebind: function (oEvent) {
+            var oSmt = oEvent.getSource();
+            var sKey = oSmt.getId().split("--").pop();
+            var oCfg = this._mSmartTableCfg[sKey];
+            var oBP  = oEvent.getParameter("bindingParams");
+            if (!oCfg) {
+                return;
+            }
+            if (!this._setSmartTablePath(oSmt, oCfg)) {
+                oBP.preventTableBind = true;   // no From / To date yet
+                return;
+            }
+
+            // Read complete rows, as before: the matching / nomination logic uses fields
+            // that are not necessarily shown as columns. The SmartTable needs a non-empty
+            // column list, so request every field of the entity (taken from the service metadata)
+            var sAllFields = this._getAllEntityFields(oSmt.getEntitySet());
+            if (sAllFields && oBP.parameters) {
+                oBP.parameters.select = sAllFields;
+            }
+
+            // Logistics Planning: Commodity + Mode
+            if (oCfg.cmdtyMot) {
+                var oPos = this._oPosFilterState || {};
+                var aCmdty = oPos.commodityKeys || [];
+                if (aCmdty.length) {
+                    oBP.filters.push(new Filter({
+                        filters: aCmdty.map(function (sKey2) {
+                            return new Filter("Commodity", FilterOperator.EQ, sKey2);
+                        }),
+                        and: false
+                    }));
+                }
+                var sMot = (oPos.motKey && oPos.motKey.trim()) ? oPos.motKey.trim() : "";
+                if (sMot) {
+                    oBP.filters.push(new Filter("ModeOfTransport", FilterOperator.EQ, sMot));
+                }
+            }
+
+            // Nominations: Deal ID / Nomination ID (contains), Commodity / Location / Status (equals)
+            if (oCfg.nomFilters) {
+                var oNom = this._oNomFilterState || {};
+                var sDeal = String(oNom.dealId || "").trim();
+                var sNomId = String(oNom.nominationId || "").trim();
+                if (sDeal) {
+                    oBP.filters.push(new Filter("DealNumber", FilterOperator.Contains, sDeal.toUpperCase()));
+                }
+                if (sNomId) {
+                    oBP.filters.push(new Filter("NominationKey", FilterOperator.Contains, sNomId.toUpperCase()));
+                }
+                if (oNom.commodity) {
+                    oBP.filters.push(new Filter("Commodity", FilterOperator.EQ, oNom.commodity));
+                }
+                if (oNom.location) {
+                    oBP.filters.push(new Filter("Locationid", FilterOperator.EQ, oNom.location));
+                }
+                if (oNom.status) {
+                    oBP.filters.push(new Filter("Status", FilterOperator.EQ, oNom.status));
+                }
+            }
+
+            // Default "newest first" sort when the user has not picked a sort
+            if (oCfg.sort && oBP.sorter && oBP.sorter.length === 0) {
+                oBP.sorter.push(new Sorter(oCfg.sort[0], oCfg.sort[1]));
+            }
+        },
+
+        // "Field1,Field2,..." = all properties of an entity set (no navigation properties)
+        _getAllEntityFields: function (sEntitySet) {
+            this._mEntityFields = this._mEntityFields || {};
+            if (this._mEntityFields[sEntitySet]) {
+                return this._mEntityFields[sEntitySet];
+            }
+            try {
+                var oMeta = this.getView().getModel().getMetaModel();
+                var oSet = oMeta.getODataEntitySet(sEntitySet);
+                var oType = oSet && oMeta.getODataEntityType(oSet.entityType);
+                var sFields = oType && oType.property ? oType.property.map(function (oProp) {
+                    return oProp.name;
+                }).join(",") : "";
+                this._mEntityFields[sEntitySet] = sFields;
+                return sFields;
+            } catch (e) {
+                Log.warning("Could not read fields of " + sEntitySet, e);
+                return "";
+            }
+        },
+
+        // Keeps each table's Full screen button as the last button in its toolbar row
+        onSmartTableInit: function (oEvent) {
+            var oSmt = oEvent.getSource();
+            this._pinSmartTableToolbar(oSmt);
+            this._moveFullScreenButtonsLast(oSmt);
+            oSmt.attachDataReceived(function () {
+                this._moveFullScreenButtonsLast(oSmt);
+            }, this);
+        },
+
+        // The SmartTable toolbar is pinned to the top of its scroll box by CSS (style.css,
+        // "SMARTTABLE TOOLBAR STAYS IN PLACE"). Column headers sit right under it, so the CSS
+        // needs the toolbar's real height: measure it each time the toolbar is drawn.
+        _pinSmartTableToolbar: function (oSmt) {
+            var oToolbar = oSmt && oSmt.getToolbar && oSmt.getToolbar();
+            if (!oToolbar || oToolbar.data("smtPinned")) {
+                return;
+            }
+            oToolbar.data("smtPinned", true);
+            oToolbar.addEventDelegate({
+                onAfterRendering: function () {
+                    this._setSmartTableBarHeight(oSmt, oToolbar);
+                }
+            }, this);
+            this._setSmartTableBarHeight(oSmt, oToolbar);
+        },
+
+        _setSmartTableBarHeight: function (oSmt, oToolbar) {
+            var oBarDom = oToolbar.getDomRef();
+            var oSmtDom = oSmt.getDomRef();
+            if (!oBarDom || !oSmtDom || !oBarDom.offsetHeight) {
+                return;
+            }
+            var oBox = oSmtDom.closest(".sapMScrollCont") || oSmtDom;
+            oBox.style.setProperty("--smtBarH", oBarDom.offsetHeight + "px");
+        },
+
+        _moveFullScreenButtonsLast: function (oSmt) {
+            var oToolbar = oSmt && oSmt.getToolbar && oSmt.getToolbar();
+            if (!oToolbar) {
+                return;
+            }
+            var aContent = oToolbar.getContent();
+            var aFull = aContent.filter(function (oCtrl) {
+                var sIcon = (oCtrl.getIcon && oCtrl.getIcon()) || "";
+                var sLocalId = oCtrl.getId().split("--").pop();
+                return sIcon.indexOf("full-screen") !== -1 && /full/i.test(sLocalId);
+            });
+            if (!aFull.length) {
+                return;
+            }
+            var aTail = aContent.slice(aContent.length - aFull.length);
+            var bAlreadyLast = aFull.every(function (oBtn, i) { return aTail[i] === oBtn; });
+            if (bAlreadyLast) {
+                return;
+            }
+            aFull.forEach(function (oBtn) {
+                oToolbar.removeContent(oBtn);
+                oToolbar.addContent(oBtn);
+            });
+        },
+
+        // ── Deal Details SmartTable ───────────────────────────────────────────
+        // Reloads the SmartTable with the current From/To, Mode and Commodity filters
+        _rebindDealSmartTable: function () {
+            var oSmt = this.byId("MainPnlFra011--DlPnl2Smt060");
+            if (!oSmt) {
+                return;
+            }
+            var fnRebind = function () {
+                this._bDealSmtWaiting = false;
+                this._setDealSmartTablePath(oSmt);
+                oSmt.rebindTable(true);
+            }.bind(this);
+            if (oSmt.isInitialised && oSmt.isInitialised()) {
+                fnRebind();
+            } else if (!this._bDealSmtWaiting) {
+                // SmartTable still reading metadata: bind once it is ready
+                this._bDealSmtWaiting = true;
+                oSmt.attachEventOnce("initialise", fnRebind);
+            }
+        },
+
+        // Parameterised CDS path: /DealDetail(p_FromDate=..,p_ToDate=..,p_MoT=..)/Set
+        _setDealSmartTablePath: function (oSmt) {
+            var s = this._oDealFilterState || {};
+            if (!s.fromDate || !s.toDate) {
+                return false;
+            }
+            var sMot = (s.motKey && s.motKey.trim()) ? s.motKey.trim() : " ";
+            oSmt.setTableBindingPath(this.getView().getModel().createKey("/DealDetail", {
+                p_FromDate: this._formatODataDate(s.fromDate),
+                p_ToDate:   this._formatODataDate(s.toDate),
+                p_MoT:      sMot
+            }) + "/Set");
+            return true;
+        },
+
+        // SmartTable adds its own toolbar buttons (Copy, Settings, Export) after ours:
+        // keep our Full screen button as the last button in the row
+        onDealSmartTableInit: function (oEvent) {
+            var oSmt = oEvent.getSource();
+            this._pinSmartTableToolbar(oSmt);
+            this._moveDealFullScreenLast(oSmt);
+            // some SmartTable buttons are added later (e.g. Copy) - check again after each load
+            oSmt.attachDataReceived(function () {
+                this._moveDealFullScreenLast(oSmt);
+            }, this);
+        },
+
+        _moveDealFullScreenLast: function (oSmt) {
+            var oToolbar = oSmt && oSmt.getToolbar && oSmt.getToolbar();
+            var oBtn = this.byId("MainPnlFra011--DlPnl2Btn049");
+            if (!oToolbar || !oBtn) {
+                return;
+            }
+            var aContent = oToolbar.getContent();
+            if (aContent[aContent.length - 1] !== oBtn) {
+                oToolbar.removeContent(oBtn);
+                oToolbar.addContent(oBtn);
+            }
+        },
+
+        // Fired by the SmartTable before every load (also after sort / filter / view changes)
+        onDealBeforeRebind: function (oEvent) {
+            var oSmt = oEvent.getSource();
+            var oBP  = oEvent.getParameter("bindingParams");
+            var s    = this._oDealFilterState || {};
+
+            if (!this._setDealSmartTablePath(oSmt)) {
+                oBP.preventTableBind = true;   // no From / To date yet
+                return;
+            }
+
+            // Mode: Truck = 01, Rail = 02 (blank = all)
+            var sMot = (s.motKey && s.motKey.trim()) ? s.motKey.trim() : "";
+            if (sMot) {
+                oBP.filters.push(new Filter("ModeOfTransport", FilterOperator.EQ, sMot));
+            }
+
+            // Commodity selection: match on Commodity or Material (same rule as before)
+            var aKeys = s.commodityKeys || [];
+            if (aKeys.length) {
+                var aOr = [];
+                aKeys.forEach(function (sKey) {
+                    aOr.push(new Filter("Commodity", FilterOperator.EQ, sKey));
+                    aOr.push(new Filter("Material", FilterOperator.EQ, sKey));
+                });
+                oBP.filters.push(new Filter({ filters: aOr, and: false }));
+            }
+        },
+
+        // Fired by both the "From Date" and "To Date" pickers
+        onDealDateRangeChange: function () {
+            var oFrom = this.byId("MainPnlFra011--DlPnl1DPFrom");
+            var oTo   = this.byId("MainPnlFra011--DlPnl1DPTo");
+            if (!oFrom || !oTo) {
+                return;
+            }
+            var dFrom = oFrom.getDateValue();
+            var dTo   = oTo.getDateValue();
+
+            if (dFrom && dTo && dFrom > dTo) {
+                [oFrom, oTo].forEach(function (oDP) {
+                    oDP.setValueState("Error");
+                    oDP.setValueStateText("'From' date must not be after 'To' date.");
+                });
+                return;
+            }
+            oFrom.setValueState("None");
+            oTo.setValueState("None");
+            this._linkDealFromToLimits(dFrom, dTo);
+
             this._oDealFilterState.fromDate = dFrom;
             this._oDealFilterState.toDate   = dTo;
 
             if (dFrom && dTo) {
+                this._loadModesOfTransport("deal", dFrom, dTo);
                 this._applyDealsFilters(dFrom, dTo);
             }
         },
 
+        // Sets the From / To Date pickers (used on start-up and on Refresh)
+        _setDealFromToDates: function (dFrom, dTo) {
+            var oFrom = this.byId("MainPnlFra011--DlPnl1DPFrom");
+            var oTo   = this.byId("MainPnlFra011--DlPnl1DPTo");
+            if (oFrom) {
+                oFrom.setDateValue(dFrom);
+                oFrom.setValueState("None");
+            }
+            if (oTo) {
+                oTo.setDateValue(dTo);
+                oTo.setValueState("None");
+            }
+            this._linkDealFromToLimits(dFrom, dTo);
+        },
+
+        // To Date cannot be before From Date; From Date cannot be after To Date
+        _linkDealFromToLimits: function (dFrom, dTo) {
+            var oFrom = this.byId("MainPnlFra011--DlPnl1DPFrom");
+            var oTo   = this.byId("MainPnlFra011--DlPnl1DPTo");
+            if (oFrom) {
+                oFrom.setMaxDate(dTo || null);
+            }
+            if (oTo) {
+                oTo.setMinDate(dFrom || null);
+            }
+        },
+
+        // ── Shared From / To Date helpers (Logistics Planning, Nominations) ──
+        // Sets both pickers (start-up / Refresh) and links their limits
+        _setFromToDates: function (sFromId, sToId, dFrom, dTo) {
+            var oFrom = this.byId(sFromId);
+            var oTo   = this.byId(sToId);
+            if (oFrom) {
+                oFrom.setDateValue(dFrom);
+                oFrom.setValueState("None");
+            }
+            if (oTo) {
+                oTo.setDateValue(dTo);
+                oTo.setValueState("None");
+            }
+            this._linkFromToLimits(sFromId, sToId, dFrom, dTo);
+            return !!(oFrom && oTo);
+        },
+
+        // Returns { from, to } as currently shown in the two pickers
+        _getFromToDates: function (sFromId, sToId) {
+            var oFrom = this.byId(sFromId);
+            var oTo   = this.byId(sToId);
+            return {
+                from: oFrom ? oFrom.getDateValue() : null,
+                to:   oTo ? oTo.getDateValue() : null
+            };
+        },
+
+        // Reads + validates the pickers after a change.
+        // Returns { from, to, valid }; valid = false when From is after To (both shown red)
+        _checkFromToDates: function (sFromId, sToId) {
+            var oFrom = this.byId(sFromId);
+            var oTo   = this.byId(sToId);
+            var o = this._getFromToDates(sFromId, sToId);
+            var aDP = [oFrom, oTo].filter(Boolean);
+            if (o.from && o.to && o.from > o.to) {
+                aDP.forEach(function (oDP) {
+                    oDP.setValueState("Error");
+                    oDP.setValueStateText("'From' date must not be after 'To' date.");
+                });
+                o.valid = false;
+                return o;
+            }
+            aDP.forEach(function (oDP) {
+                oDP.setValueState("None");
+            });
+            this._linkFromToLimits(sFromId, sToId, o.from, o.to);
+            o.valid = true;
+            return o;
+        },
+
+        // To Date cannot be before From Date; From Date cannot be after To Date
+        _linkFromToLimits: function (sFromId, sToId, dFrom, dTo) {
+            var oFrom = this.byId(sFromId);
+            var oTo   = this.byId(sToId);
+            if (oFrom) {
+                oFrom.setMaxDate(dTo || null);
+            }
+            if (oTo) {
+                oTo.setMinDate(dFrom || null);
+            }
+        },
+
+        // ── Filter panel buttons: Reset Filters / Hide Filters (all three tabs) ──
+        // Reset = back to the start-up defaults and reload (same as each tab's own refresh)
+        onResetDealFilters: function () {
+            this.onDealsRefresh();
+            MessageToast.show("Filters reset.");
+        },
+
+        onResetPosFilters: function () {
+            var oComm = this.byId("MainPnlFra013--commBox");
+            if (oComm && oComm.removeAllSelectedItems) {
+                oComm.removeAllSelectedItems();
+            }
+            this._initializeDefaultPlanningFilters();
+            MessageToast.show("Filters reset.");
+        },
+
+        onResetNomFilters: function () {
+            this.onNominationRefresh();
+            MessageToast.show("Filters reset.");
+        },
+
+        // Hide / show a tab's filter rows. The button carries the view-model flag
+        // (hideDealFilters / hidePosFilters / hideNomFilters) as custom data "flag"
+        onToggleFilters: function (oEvent) {
+            var sFlag = oEvent.getSource().data("flag");
+            var oViewModel = this.getView().getModel("view");
+            if (!sFlag || !oViewModel) {
+                return;
+            }
+            oViewModel.setProperty("/" + sFlag, !oViewModel.getProperty("/" + sFlag));
+        },
+
+        // ── Mode of Transport dropdowns (Deals Overview + Logistics Planning) ──
+        // Items come from the backend: /ModeOfTransport(p_FromDate,p_ToDate)/Set
+        // (ModeOfTransport = code, e.g. "01"; ModeOfTransportDesc = text, e.g. "Road").
+        // Logistics Planning also gets "All" as the first entry.
+        _mModeSelects: {
+            deal: { id: "MainPnlFra011--DlPnl1SgB007", path: "/DealModes", withAll: false },
+            pos:  { id: "MainPnlFra013--modeSeg",      path: "/PosModes",  withAll: true }
+        },
+
+        _loadModesOfTransport: function (sTab, dFrom, dTo) {
+            var oCfg = this._mModeSelects[sTab];
+            var oModel = this.getView().getModel();
+            var oModeModel = this.getView().getModel("ModeData");
+            if (!oCfg || !oModel || !oModeModel || !dFrom || !dTo) {
+                return;
+            }
+            this._mModeReq = this._mModeReq || {};
+            var iReq = this._mModeReq[sTab] = (this._mModeReq[sTab] || 0) + 1;
+
+            // createKey needs the service metadata: wait for it (start-up calls this early).
+            // Any problem here must never stop the rest of the screen from loading.
+            oModel.metadataLoaded().then(function () {
+                try {
+                    this._readModesOfTransport(sTab, oCfg, oModel, oModeModel, iReq, dFrom, dTo);
+                } catch (e) {
+                    Log.error("Could not load Mode of Transport", e);
+                }
+            }.bind(this));
+        },
+
+        _readModesOfTransport: function (sTab, oCfg, oModel, oModeModel, iReq, dFrom, dTo) {
+            var sPath = oModel.createKey("/ModeOfTransport", {
+                p_FromDate: this._formatODataDate(dFrom),
+                p_ToDate:   this._formatODataDate(dTo)
+            }) + "/Set";
+
+            oModel.read(sPath, {
+                success: function (oData) {
+                    if (iReq !== this._mModeReq[sTab]) {
+                        return;   // an older request: a newer date range is already loading
+                    }
+                    var aSeen = {};
+                    var aModes = ((oData && oData.results) || []).reduce(function (acc, oItem) {
+                        var sCode = String(oItem.ModeOfTransport || "").trim();
+                        if (sCode && !aSeen[sCode]) {
+                            aSeen[sCode] = true;
+                            acc.push({
+                                ModeOfTransport: sCode,
+                                ModeOfTransportDesc: oItem.ModeOfTransportDesc || sCode
+                            });
+                        }
+                        return acc;
+                    }, []);
+                    if (oCfg.withAll) {
+                        aModes.unshift({ ModeOfTransport: "All", ModeOfTransportDesc: "All" });
+                    }
+                    oModeModel.setProperty(oCfg.path, aModes);
+                    this._keepModeSelection(sTab, aModes);
+                }.bind(this),
+                error: function (oError) {
+                    Log.error("Error loading ModeOfTransport (" + sPath + ")", oError);
+                    MessageToast.show("Error loading Mode of Transport.");
+                }
+            });
+        },
+
+        // Keeps the chosen mode when it is still in the list; otherwise selects Road (01)
+        // or the first entry, and reloads that tab's data with it
+        _keepModeSelection: function (sTab, aModes) {
+            var oSelect = this.byId(this._mModeSelects[sTab].id);
+            if (!oSelect || !aModes.length) {
+                return;
+            }
+            var sKey = oSelect.getSelectedKey();
+            var bFound = aModes.some(function (oMode) { return oMode.ModeOfTransport === sKey; });
+            if (bFound) {
+                return;
+            }
+            var bHas01 = aModes.some(function (oMode) { return oMode.ModeOfTransport === "01"; });
+            var sNewKey = bHas01 ? "01" : aModes[0].ModeOfTransport;
+            oSelect.setSelectedKey(sNewKey);
+            if (sTab === "deal") {
+                this._oDealFilterState.motKey = this._motKeyFromSelectKey(sNewKey);
+                if (this._oDealFilterState.fromDate && this._oDealFilterState.toDate) {
+                    this._applyDealsFilters(this._oDealFilterState.fromDate, this._oDealFilterState.toDate);
+                }
+            } else {
+                this._oPosFilterState.motKey = this._motKeyFromSelectKey(sNewKey);
+                if (this._oPosFilterState.fromDate && this._oPosFilterState.toDate) {
+                    this._applyPositionFilters(this._oPosFilterState.fromDate, this._oPosFilterState.toDate);
+                }
+            }
+        },
+
+        // Mode dropdown key -> code used by the filters: "01" / "02" as before,
+        // "All" (or empty) = blank, any other backend code is used as it is
+        _motKeyFromSelectKey: function (sKey) {
+            if (sKey === "Train" || sKey === "Rail" || sKey === "02") {
+                return "02";
+            }
+            if (sKey === "Truck" || sKey === "01") {
+                return "01";
+            }
+            if (!sKey || sKey === "All") {
+                return " ";
+            }
+            return sKey;
+        },
+
         onDealModeChange: function (oEvent) {
             var sKey = oEvent.getParameter("key") || (oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oEvent.getSource().getSelectedKey();
-            if (sKey === "Train" || sKey === "Rail" || sKey === "02") {
-                this._oDealFilterState.motKey = "02";
-            } else if (sKey === "Truck" || sKey === "01") {
-                this._oDealFilterState.motKey = "01";
-            } else {
-                // "All" mode: pass empty / blank so both Rail and Truck are included
-                this._oDealFilterState.motKey = " ";
-            }
+            // 02 = Rail, 01 = Truck, All = blank (both); other backend codes are used as they are
+            this._oDealFilterState.motKey = this._motKeyFromSelectKey(sKey);
 
             var dFrom = this._oDealFilterState.fromDate;
             var dTo   = this._oDealFilterState.toDate;
             if (dFrom && dTo) {
                 this._applyDealsFilters(dFrom, dTo);
             }
+        },
+
+        // ── Deals Overview: Material Group → Commodity ────────────────────
+        _loadMaterialGroups: function () {
+            var oModel = this.getOwnerComponent().getModel();
+            var oView  = this.getView();
+            if (!oModel) { return; }
+
+            var MATGRP_LANGUAGE = "EN"; // SAP language key: English
+            var aFilters = [new Filter("Language", FilterOperator.EQ, MATGRP_LANGUAGE)];
+            var aAll     = [];
+            var mVisited = {};
+
+            var fnDone = function () {
+                // Safety net in case the backend ignores $filter
+                var mByGroup = {};
+                var aSet = [];
+                aAll.forEach(function (oRow) {
+                    var sKey = String(oRow.MaterialGroup || "").trim();
+                    if (!sKey || mByGroup[sKey]) { return; }
+                    var sLang = String(oRow.Language || "").trim().toUpperCase();
+                    if (sLang !== MATGRP_LANGUAGE && sLang !== "EN") { return; }
+                    mByGroup[sKey] = true;
+                    var sName = oRow.MaterialGroupText || oRow.MaterialGroupName || "";
+                    aSet.push({
+                        MaterialGroup:     sKey,
+                        MaterialGroupName: oRow.MaterialGroupName || "",
+                        MaterialGroupText: oRow.MaterialGroupText || "",
+                        Language:          oRow.Language || "",
+                        DisplayText:       sName || sKey
+                    });
+                });
+                aSet.sort(function (a, b) { return a.MaterialGroup < b.MaterialGroup ? -1 : (a.MaterialGroup > b.MaterialGroup ? 1 : 0); });
+                Log.debug("MaterialGroup loaded: " + aAll.length + " rows, " + aSet.length + " groups (Language " + MATGRP_LANGUAGE + ")");
+                oView.getModel("MaterialGroupData").setProperty("/MaterialGroupSet", aSet);
+            };
+
+            // Reads one page; follows __next (server-side paging) via its $skiptoken
+            var fnReadPage = function (sSkipToken) {
+                var mUrlParams = {};
+                if (sSkipToken) { mUrlParams.$skiptoken = sSkipToken; }
+
+                oModel.read("/MaterialGroup", {
+                    filters: aFilters,
+                    urlParameters: mUrlParams,
+                    success: function (oData) {
+                        aAll = aAll.concat((oData && oData.results) ? oData.results : []);
+                        var sNext = oData && oData.__next;
+                        var aMatch = sNext ? /[?&]\$skiptoken=([^&]*)/.exec(sNext) : null;
+                        var sNextToken = aMatch ? decodeURIComponent(aMatch[1]) : null;
+                        if (sNextToken && !mVisited[sNextToken]) {
+                            mVisited[sNextToken] = true;
+                            fnReadPage(sNextToken);
+                        } else {
+                            fnDone();
+                        }
+                    },
+                    error: function (oError) {
+                        Log.error("Error loading MaterialGroup", oError);
+                        MessageToast.show("Error loading Material Groups.");
+                        if (aAll.length) { fnDone(); }
+                    }
+                });
+            };
+
+            fnReadPage(null);
+        },
+
+        // Typed text matches anywhere (case-insensitive) in the item's key, text
+        // (name) or additionalText (code), so "01", "1", "pump" or "PX12" all match
+        _setupCodeAndNameSearch: function (sControlId) {
+            var oCombo = this.byId(sControlId);
+            if (!oCombo || !oCombo.setFilterFunction) { return; }
+            oCombo.setFilterFunction(function (sTerm, oItem) {
+                var sQuery = String(sTerm || "").trim().toLowerCase();
+                if (!sQuery) { return true; }
+                var sKey  = String(oItem.getKey() || "").toLowerCase();
+                var sText = String(oItem.getText() || "").toLowerCase();
+                var sAdd  = String((oItem.getAdditionalText && oItem.getAdditionalText()) || "").toLowerCase();
+                // also match codes without leading zeros, e.g. "1" → "01"
+                var sKeyNoZeros = sKey.replace(/^0+(?=.)/, "");
+                return sKey.indexOf(sQuery) !== -1 ||
+                       sKeyNoZeros.indexOf(sQuery) !== -1 ||
+                       sText.indexOf(sQuery) !== -1 ||
+                       sAdd.indexOf(sQuery) !== -1;
+            });
+        },
+
+        // Reads every page of an entity set with filters, following __next via $skiptoken
+        _readAllPagesFiltered: function (sPath, aFilters) {
+            var oModel = this.getOwnerComponent().getModel();
+            var aAll = [];
+            var mVisited = {};
+            return new Promise(function (resolve, reject) {
+                var fnReadPage = function (sSkipToken) {
+                    var mUrlParams = {};
+                    if (sSkipToken) { mUrlParams.$skiptoken = sSkipToken; }
+                    oModel.read(sPath, {
+                        filters: aFilters || [],
+                        urlParameters: mUrlParams,
+                        success: function (oData) {
+                            aAll = aAll.concat((oData && oData.results) ? oData.results : []);
+                            var sNext = oData && oData.__next;
+                            var aMatch = sNext ? /[?&]\$skiptoken=([^&]*)/.exec(sNext) : null;
+                            var sNextToken = aMatch ? decodeURIComponent(aMatch[1]) : null;
+                            if (sNextToken && !mVisited[sNextToken]) {
+                                mVisited[sNextToken] = true;
+                                fnReadPage(sNextToken);
+                            } else {
+                                resolve(aAll);
+                            }
+                        },
+                        error: reject
+                    });
+                };
+                fnReadPage(null);
+            });
+        },
+
+        // True when a deal row belongs to one of the selected commodities.
+        // Commodity filter keys are MaterialDesc>Material, so match Material and Commodity.
+        _dealMatchesCommodity: function (oItem, aKeys) {
+            if (!aKeys || aKeys.length === 0) { return true; }
+            var sMaterial  = String(oItem.Material  || "").trim();
+            var sCommodity = String(oItem.Commodity || "").trim();
+            return (sMaterial && aKeys.indexOf(sMaterial) !== -1) ||
+                   (sCommodity && aKeys.indexOf(sCommodity) !== -1);
+        },
+
+        // Loads MaterialDesc for the selected Material Group(s) into MaterialDescData>/MaterialDescSet
+        _loadMaterialDescForGroups: function (aGroupKeys) {
+            var oJM = this.getView().getModel("MaterialDescData");
+            var iReqId = ++this._iMatDescRequestId;
+
+            if (!aGroupKeys || aGroupKeys.length === 0) {
+                oJM.setProperty("/MaterialDescSet", []);
+                return Promise.resolve([]);
+            }
+
+            var aGroupFilters = aGroupKeys.map(function (sKey) {
+                return new Filter("MaterialGroup", FilterOperator.EQ, sKey);
+            });
+            var aFilters = [new Filter({ filters: aGroupFilters, and: false })];
+
+            var oCommodity = this.byId("MainPnlFra011--DlPnl1Cbo011");
+            if (oCommodity) { oCommodity.setBusy(true); }
+
+            return this._readAllPagesFiltered("/MaterialDesc", aFilters).then(function (aRows) {
+                if (iReqId !== this._iMatDescRequestId) { return null; } // stale
+                var mSeen = {};
+                var aSet = [];
+                aRows.forEach(function (oRow) {
+                    var sMat = String(oRow.Material || "").trim();
+                    var sGrp = String(oRow.MaterialGroup || "").trim();
+                    // safety net in case the backend ignores $filter
+                    if (!sMat || mSeen[sMat] || aGroupKeys.indexOf(sGrp) === -1) { return; }
+                    mSeen[sMat] = true;
+                    aSet.push({
+                        Material:      sMat,
+                        MaterialGroup: sGrp,
+                        MaterialName:  oRow.MaterialName || sMat
+                    });
+                });
+                aSet.sort(function (a, b) { return a.MaterialName.localeCompare(b.MaterialName); });
+                oJM.setProperty("/MaterialDescSet", aSet);
+                return aSet;
+            }.bind(this)).catch(function (oError) {
+                Log.error("Error loading MaterialDesc", oError);
+                MessageToast.show("Error loading materials for the selected Material Group.");
+                if (iReqId === this._iMatDescRequestId) { oJM.setProperty("/MaterialDescSet", []); }
+                return [];
+            }.bind(this)).finally(function () {
+                if (oCommodity && iReqId === this._iMatDescRequestId) { oCommodity.setBusy(false); }
+            }.bind(this));
+        },
+
+        onDealMaterialGroupSelectionFinish: function (oEvent) {
+            var oSrc = oEvent.getSource();
+            var aGroupKeys = oSrc.getSelectedKeys ? oSrc.getSelectedKeys() : [];
+            this._oDealFilterState.materialGroupKeys = aGroupKeys;
+
+            this._loadMaterialDescForGroups(aGroupKeys).then(function (aSet) {
+                if (aSet === null) { return; } // superseded by a newer selection
+                var aAvailable = aSet.map(function (o) { return o.Material; });
+
+                // Drop selected commodities that are not in the chosen group(s)
+                var aOldKeys = this._oDealFilterState.commodityKeys || [];
+                var aNewKeys = aOldKeys.filter(function (sKey) {
+                    return aAvailable.indexOf(sKey) !== -1;
+                });
+                var oCommodity = this.byId("MainPnlFra011--DlPnl1Cbo011");
+                if (oCommodity && oCommodity.setSelectedKeys) {
+                    oCommodity.setSelectedKeys(aNewKeys);
+                }
+
+                if (aNewKeys.length !== aOldKeys.length) {
+                    this._oDealFilterState.commodityKeys = aNewKeys;
+                    var dFrom = this._oDealFilterState.fromDate;
+                    var dTo   = this._oDealFilterState.toDate;
+                    if (dFrom && dTo) {
+                        this._applyDealsFilters(dFrom, dTo);
+                    }
+                }
+            }.bind(this));
         },
 
         onDealCommoditySelectionFinish: function (oEvent) {
@@ -799,17 +1634,7 @@ onNominationRefresh: function () {
     // 3. RESET DATE RANGE IN UI
     // =====================================================
 
-    var oDateRange = this.byId(
-        "MainPnlFra015--_IDGenDateRangeSelection"
-    );
-
-    if (oDateRange) {
-
-        oDateRange.setDateValue(dFromDate);
-        oDateRange.setSecondDateValue(dToday);
-        oDateRange.setValueState("None");
-
-    }
+    this._setFromToDates("MainPnlFra015--NomPnl1DPFrom", "MainPnlFra015--NomPnl1DPTo", dFromDate, dToday);
 
 
     // =====================================================
@@ -943,16 +1768,7 @@ onTicketRefresh: function () {
     // 2. Reset date range in UI
     // =====================================================
 
-    var oDateRange = this.byId(
-        "MainPnlFra015--_IDGenDateRangeSelection"
-    );
-
-    if (oDateRange) {
-
-        oDateRange.setDateValue(dFromDate);
-        oDateRange.setSecondDateValue(dToday);
-
-    }
+    this._setFromToDates("MainPnlFra015--NomPnl1DPFrom", "MainPnlFra015--NomPnl1DPTo", dFromDate, dToday);
 
 
     // =====================================================
@@ -1024,25 +1840,24 @@ onDealsRefresh: function () {
     // Default Mode = Truck
     this._oDealFilterState.motKey = "01";
 
-    // Remove commodity filter
+    // Remove commodity / material group filter
     this._oDealFilterState.commodityKeys = [];
+    this._oDealFilterState.materialGroupKeys = [];
+
+    var oMatGrp = this.byId("MainPnlFra011--_IDGenMultiComboBox");
+    if (oMatGrp && oMatGrp.removeAllSelectedItems) {
+        oMatGrp.removeAllSelectedItems();
+    }
+    this._iMatDescRequestId++; // discard any pending MaterialDesc read
+    this.getView().getModel("MaterialDescData").setProperty("/MaterialDescSet", []);
 
 
     // =====================================================
     // 3. RESET DATE RANGE IN UI
     // =====================================================
 
-    var oDateRange = this.byId(
-        "MainPnlFra011--DlPnl1DRS005"
-    );
-
-    if (oDateRange) {
-
-        oDateRange.setDateValue(dFromDate);
-        oDateRange.setSecondDateValue(dToday);
-        oDateRange.setValueState("None");
-
-    }
+    // From / To Date pickers back to the default range
+    this._setDealFromToDates(dFromDate, dToday);
 
 
     // =====================================================
@@ -1054,8 +1869,9 @@ onDealsRefresh: function () {
     );
 
     if (oMode) {
-        oMode.setSelectedKey("Truck");
+        oMode.setSelectedKey("01");
     }
+    this._loadModesOfTransport("deal", dFromDate, dToday);
 
 
     // =====================================================
@@ -1067,7 +1883,7 @@ onDealsRefresh: function () {
     // MultiComboBox / Select ID if different.
 
     var oCommodity = this.byId(
-        "MainPnlFra011--DlPnl1Mcb009"
+        "MainPnlFra011--DlPnl1Cbo011"
     );
 
     if (oCommodity) {
@@ -1156,16 +1972,14 @@ onDealsRefresh: function () {
 
 
 
-        onNominationDateRangeChange: function (oEvent) {
+        // Fired by both the "From Date" and "To Date" pickers
+        onNominationDateRangeChange: function () {
 
-    var oDateRange =
-        oEvent.getSource();
+    var oNomDates = this._checkFromToDates("MainPnlFra015--NomPnl1DPFrom", "MainPnlFra015--NomPnl1DPTo");
 
-    var dFromDate =
-        oDateRange.getDateValue();
+    var dFromDate = oNomDates.from;
 
-    var dToDate =
-        oDateRange.getSecondDateValue();
+    var dToDate = oNomDates.to;
 
 
     // =====================================================
@@ -1177,19 +1991,9 @@ onDealsRefresh: function () {
     }
 
 
-    if (dFromDate > dToDate) {
-
-        oDateRange.setValueState("Error");
-
-        oDateRange.setValueStateText(
-            "'From' date must not be after 'To' date."
-        );
-
+    if (!oNomDates.valid) {
         return;
     }
-
-
-    oDateRange.setValueState("None");
 
 
     // =====================================================
@@ -1355,161 +2159,9 @@ _sortTicketsNewestFirst: function (a, b) {
 },
 
 _filterNominationTable: function () {
-
-    var oNomModel =
-        this.getView().getModel(
-            "NomDetailsData"
-        );
-
-    if (!oNomModel) {
-        return;
-    }
-
-
-    var aResults =
-        this._aNominationResults || [];
-
-
-    // =====================================================
-    // Search values
-    // =====================================================
-
-    var sDealId =
-        String(
-            this._oNomFilterState.dealId || ""
-        )
-        .trim()
-        .toLowerCase();
-
-
-    var sNominationId =
-        String(
-            this._oNomFilterState.nominationId || ""
-        )
-        .trim()
-        .toLowerCase();
-
-
-    // =====================================================
-    // Dropdown values
-    // =====================================================
-
-    var sCommodity =
-        this._oNomFilterState.commodity || "";
-
-
-    var sLocation =
-        this._oNomFilterState.location || "";
-
-
-    var sStatus =
-        this._oNomFilterState.status || "";
-
-
-    // =====================================================
-    // Filter
-    // =====================================================
-
-    var aFilteredResults =
-        aResults.filter(function (oItem) {
-
-
-            // ---------------------------------------------
-            // Deal ID
-            // ---------------------------------------------
-
-            var sDealNumber =
-                String(
-                    oItem.DealNumber || ""
-                )
-                .toLowerCase();
-
-
-            var bDealMatch =
-                !sDealId ||
-                sDealNumber.indexOf(
-                    sDealId
-                ) !== -1;
-
-
-            // ---------------------------------------------
-            // Nomination ID
-            // ---------------------------------------------
-
-            var sNominationKey =
-                String(
-                    oItem.NominationKey || ""
-                )
-                .toLowerCase();
-
-
-            var bNominationMatch =
-                !sNominationId ||
-                sNominationKey.indexOf(
-                    sNominationId
-                ) !== -1;
-
-
-            // ---------------------------------------------
-            // Commodity
-            // ---------------------------------------------
-
-            var bCommodityMatch =
-                !sCommodity ||
-                oItem.Commodity === sCommodity;
-
-
-            // ---------------------------------------------
-            // Location
-            // ---------------------------------------------
-
-            var bLocationMatch =
-                !sLocation ||
-                oItem.Locationid === sLocation;
-
-
-            // ---------------------------------------------
-            // Status
-            // ---------------------------------------------
-
-            var bStatusMatch =
-                !sStatus ||
-                oItem.Status === sStatus;
-
-
-            // ---------------------------------------------
-            // ALL conditions
-            // ---------------------------------------------
-
-            return (
-                bDealMatch &&
-                bNominationMatch &&
-                bCommodityMatch &&
-                bLocationMatch &&
-                bStatusMatch
-            );
-
-        });
-
-
-    // =====================================================
-    // Sort so newly created nominations come first
-    // =====================================================
-
-    aFilteredResults.sort(this._sortNominationsNewestFirst.bind(this));
-
-
-    // =====================================================
-    // Update ONLY Nominations Details table
-    // =====================================================
-
-    oNomModel.setProperty(
-        "/NomDetailsSet",
-        aFilteredResults
-    );
-
-
-    Log.debug("Filtered Nomination records:", aFilteredResults.length);
+    // The Nominations filters (Deal ID, Nomination ID, Commodity, Location, Status) are now
+    // sent to the server by the Nominations Details SmartTable - just reload it
+    this._rebindSmartTable("NomPnl2Smt070");
 },
 
 
@@ -1633,129 +2285,70 @@ onNominationDropdownChange: function (oEvent) {
 
 _readAllODataPages: function (sPath) {
 
-    var oModel = this.getView().getModel();
+    var oModel = this.getView().getModel() || this.getOwnerComponent().getModel();
     var aAllResults = [];
+    var oVisited = {};
 
-    // Keep track of pages already requested
-    var oVisitedPages = {};
+    // Query options of a __next link that must be sent with the next page
+    // (e.g. $skiptoken, $skip, $top). $format / sap-client are added by the model.
+    var fnNextUrlParams = function (sNext) {
+        var mParams = {};
+        var iQ = sNext.indexOf("?");
+        if (iQ === -1) { return mParams; }
+        sNext.substring(iQ + 1).split("&").forEach(function (sPair) {
+            if (!sPair) { return; }
+            var iEq = sPair.indexOf("=");
+            var sName = decodeURIComponent(iEq === -1 ? sPair : sPair.substring(0, iEq));
+            var sVal  = iEq === -1 ? "" : decodeURIComponent(sPair.substring(iEq + 1).replace(/\+/g, " "));
+            if (sName === "$format" || sName === "sap-client") { return; }
+            mParams[sName] = sVal;
+        });
+        return mParams;
+    };
 
     return new Promise(function (resolve, reject) {
 
-        var readPage = function (sRequestPath) {
+        // Always re-read the ORIGINAL path; only the paging options change.
+        // (Passing the raw __next URL as a path breaks for relative links and
+        // re-encodes the datetime'...' key parameters.)
+        var readPage = function (mUrlParams) {
 
-            // ============================================
-            // Convert absolute __next URL to relative path
-            // ============================================
-
-            if (sRequestPath &&
-                /^https?:\/\//i.test(sRequestPath)) {
-
-                var sServiceUrl = oModel.sServiceUrl;
-
-                if (sServiceUrl &&
-                    /^https?:\/\//i.test(sServiceUrl) &&
-                    sRequestPath.indexOf(sServiceUrl) === 0) {
-
-                    sRequestPath =
-                        sRequestPath.substring(
-                            sServiceUrl.length
-                        );
-
-                } else {
-
-                    var sMarker =
-                        "/CM_API_LOGISTIC/";
-
-                    var iIndex =
-                        sRequestPath.indexOf(sMarker);
-
-                    if (iIndex !== -1) {
-
-                        sRequestPath =
-                            sRequestPath.substring(
-                                iIndex + sMarker.length
-                            );
-                    }
-                }
-
-                if (sRequestPath.charAt(0) !== "/") {
-                    sRequestPath = "/" + sRequestPath;
-                }
-            }
-
-            // ============================================
-            // Prevent infinite pagination loop
-            // ============================================
-
-            if (oVisitedPages[sRequestPath]) {
-
-                Log.error("Duplicate OData page detected:", sRequestPath);
-
-                // Stop pagination and return records
-                // already loaded
+            var sKey = JSON.stringify(mUrlParams || {});
+            if (oVisited[sKey]) {
+                Log.error("Duplicate OData page detected:", sPath + " " + sKey);
                 resolve(aAllResults);
-
                 return;
             }
+            oVisited[sKey] = true;
 
-            // Mark page as visited
-            oVisitedPages[sRequestPath] = true;
-
-            Log.debug("Reading OData page:", sRequestPath);
-
-            // ============================================
-            // Read page
-            // ============================================
-
-            oModel.read(sRequestPath, {
-
+            oModel.read(sPath, {
+                urlParameters: mUrlParams || {},
                 success: function (oData) {
+                    var aPageResults = (oData && oData.results) ? oData.results : [];
+                    aAllResults = aAllResults.concat(aPageResults);
+                    Log.debug("Current page: " + aPageResults.length + " | Total loaded: " + aAllResults.length);
 
-                    var aPageResults =
-                        oData && oData.results
-                            ? oData.results
-                            : [];
-
-                    aAllResults =
-                        aAllResults.concat(
-                            aPageResults
-                        );
-
-                    Log.debug("Current page:", [aPageResults.length, "| Total loaded:", aAllResults.length].join(" "));
-
-                    // ====================================
-                    // Next page
-                    // ====================================
-
-                    if (oData && oData.__next) {
-
+                    var mNext = (oData && oData.__next) ? fnNextUrlParams(oData.__next) : null;
+                    if (mNext && Object.keys(mNext).length > 0) {
                         Log.debug("Backend returned __next:", oData.__next);
-
-                        readPage(oData.__next);
-
+                        readPage(mNext);
                     } else {
-
-                        Log.debug("All OData pages loaded. Total:", aAllResults.length);
-
+                        Log.debug("All OData pages loaded. Total:", String(aAllResults.length));
                         resolve(aAllResults);
                     }
                 },
-
                 error: function (oError) {
-
                     Log.error("Error while loading OData page:", oError);
-
                     reject(oError);
                 }
             });
         };
 
-        // Start first page
-        readPage(sPath);
+        readPage(null);
     });
 },
 
-        // ── Deals Overview: OData reads (UniqDealCmdty, DealQtyMot, DealDetail) ─
+        // ── Deals Overview: OData reads (DealQtyMot, DealDetail) ─
         _applyDealsFilters: function (dFrom, dTo) {
             var sMotKey        = this._oDealFilterState.motKey;
             var iRequestId     = ++this._iDealsRequestId;
@@ -1769,13 +2362,15 @@ _readAllODataPages: function (sPath) {
             var sFormattedTo   = this._formatODataDate(dTo);
 
             var iCompleted = 0;
-            var iTotal     = 3;
+            var iTotal     = 2;   // DealQtyMot + UniqDealCmdty (Deal Details is the SmartTable)
             var checkDone  = function () {
                 iCompleted++;
                 if (iCompleted === iTotal) { oView.setBusy(false); }
             };
 
-            // 1. UniqDealCmdty
+            // 1. UniqDealCmdty – NOT used by Deals Overview any more (its Commodity filter
+            //    comes from MaterialDesc, see _loadMaterialDescForGroups). Still read here
+            //    because it fills the Logistics Planning Material filter (commBox).
             var UcmKeyPath = oModel.createKey("/UniqDealCmdty", {
                 p_FromDate: sFormattedFrom,
                 p_ToDate:   sFormattedTo
@@ -1787,21 +2382,12 @@ _readAllODataPages: function (sPath) {
                         checkDone();
                         return;
                     }
-                 var aResults = (oData && oData.results)
-    ? oData.results
-    : (Array.isArray(oData) ? oData : [oData]);
-
-// Remove blank Commodity entries
-aResults = aResults.filter(function (oItem) {
-    return oItem.Commodity &&
-        String(oItem.Commodity).trim() !== "";
-});
-
-if (aCommodityKeys.length > 0) {
-    aResults = aResults.filter(function (oItem) {
-        return aCommodityKeys.indexOf(oItem.Commodity) !== -1;
-    });
-}
+                    var aResults = (oData && oData.results)
+                        ? oData.results
+                        : (Array.isArray(oData) ? oData : [oData]);
+                    aResults = aResults.filter(function (oItem) {
+                        return oItem.Commodity && String(oItem.Commodity).trim() !== "";
+                    });
                     var oJM = oView.getModel("UniqDealCmdtyData");
                     if (oJM) { oJM.setProperty("/UniqDealCmdtySet", aResults); }
                     checkDone();
@@ -1825,8 +2411,8 @@ if (aCommodityKeys.length > 0) {
                     var aResults = (oData && oData.results) ? oData.results : (Array.isArray(oData) ? oData : [oData]);
                     if (aCommodityKeys.length > 0) {
                         aResults = aResults.filter(function (oItem) {
-                            return aCommodityKeys.indexOf(oItem.Commodity) !== -1;
-                        });
+                            return this._dealMatchesCommodity(oItem, aCommodityKeys);
+                        }.bind(this));
                     }
                     if (sMotKey === "01") {
                         // Truck = Road / 01
@@ -1872,105 +2458,8 @@ if (aCommodityKeys.length > 0) {
                 error: function () { checkDone(); MessageToast.show("Error loading DealQtyMot."); }
             });
 
-          // 3. DealDetail
-var ddKeyPath = oModel.createKey("/DealDetail", {
-    p_FromDate: sFormattedFrom,
-    p_ToDate:   sFormattedTo,
-    p_MoT:      (sMotKey && sMotKey.trim()) ? sMotKey.trim() : " "
-}) + "/Set";
-
-this._readAllODataPages(ddKeyPath)
-
-   .then(function (aResults) {
-
-    Log.debug("Total DealDetail records received:", aResults.length);
-
-
-    // =====================================================
-    // 1. Apply Commodity filter
-    // =====================================================
-
-    if (aCommodityKeys.length > 0) {
-
-        aResults = aResults.filter(function (oItem) {
-
-            return aCommodityKeys.indexOf(
-                oItem.Commodity
-            ) !== -1;
-
-        });
-
-    }
-
-
-   // =====================================================
-// 2. Apply MoT filter
-// =====================================================
-
-Log.debug("Selected MoT Key for this request:", sMotKey);
-
-if (sMotKey === "01") {
-    // Truck = Road / Truck / 01
-    aResults = aResults.filter(function (oItem) {
-        var sVal = String(oItem.MOT || oItem.ModeOfTransport || oItem.MoT || oItem.Mode || "").trim().toLowerCase();
-        return sVal === "road" || sVal === "truck" || sVal === "01" || sVal.indexOf("road") !== -1 || sVal.indexOf("truck") !== -1;
-    });
-} else if (sMotKey === "02") {
-    // Rail = Rail / Train / 02
-    aResults = aResults.filter(function (oItem) {
-        var sVal = String(oItem.MOT || oItem.ModeOfTransport || oItem.MoT || oItem.Mode || "").trim().toLowerCase();
-        return sVal === "rail" || sVal === "train" || sVal === "02" || sVal.indexOf("rail") !== -1 || sVal.indexOf("train") !== -1;
-    });
-}
-
-Log.debug("DealDetail records after MoT filter:", aResults.length);
-
-
-    // =====================================================
-    // 3. Update Deal Details table
-    // =====================================================
-   if (iRequestId !== this._iDealsRequestId) {
-
-        Log.debug("Ignoring old Deals response. Request:", [iRequestId, "Latest:", this._iDealsRequestId].join(" "));
-
-        return;
-    }
-
-       // =====================================================
-    // 4. Update Deal Details table
-    // =====================================================
-
-
-    var oJM =
-        oView.getModel("DealDetailData");
-
-
-    if (oJM) {
-
-        oJM.setProperty(
-            "/DealDetailSet",
-            aResults
-        );
-
-        oJM.refresh(true);
-
-    }
-
-
-    checkDone();
-
-}.bind(this))
-
-    .catch(function (oError) {
-
-        Log.error("Error loading DealDetail:", oError);
-
-        checkDone();
-
-        MessageToast.show(
-            "Error loading DealDetail."
-        );
-    });
+          // 3. DealDetail - now loaded by the Deal Details SmartTable (see onDealBeforeRebind)
+            this._rebindDealSmartTable();
         },
 
 
@@ -1987,12 +2476,9 @@ onMatchPosRefresh: function () {
     var dTo = this._oPosFilterState.toDate;
 
     if (!dFrom || !dTo) {
-        var oDateRange = this.byId("MainPnlFra013--dateDrs");
-
-        if (oDateRange) {
-            dFrom = oDateRange.getDateValue();
-            dTo = oDateRange.getSecondDateValue();
-        }
+        var oPosDates = this._getFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
+        dFrom = oPosDates.from;
+        dTo   = oPosDates.to;
     }
 
     if (!dFrom || !dTo) {
@@ -2039,16 +2525,9 @@ onMonthRefresh: function () {
 
     if (!dFrom || !dTo) {
 
-        var oDateRange = this.byId(
-            "MainPnlFra013--dateDrs"
-        );
-
-        if (oDateRange) {
-
-            dFrom = oDateRange.getDateValue();
-            dTo   = oDateRange.getSecondDateValue();
-
-        }
+        var oPosDates = this._getFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
+        dFrom = oPosDates.from;
+        dTo   = oPosDates.to;
     }
 
 
@@ -2115,14 +2594,9 @@ onPlanningDetailRefresh: function () {
     // If filter state is not available, get dates from UI
     if (!dFrom || !dTo) {
 
-        var oDateRange = this.byId(
-            "MainPnlFra013--dateDrs"
-        );
-
-        if (oDateRange) {
-            dFrom = oDateRange.getDateValue();
-            dTo   = oDateRange.getSecondDateValue();
-        }
+        var oPosDates = this._getFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
+        dFrom = oPosDates.from;
+        dTo   = oPosDates.to;
     }
 
     // Validate dates
@@ -2211,21 +2685,19 @@ if (oMonthModel) {
 },
 
 
-        onPosDateRangeChange: function (oEvent) {
-            var oDRS  = oEvent.getSource();
-            var dFrom = oDRS.getDateValue();
-            var dTo   = oDRS.getSecondDateValue();
-
-            if (dFrom && dTo && dFrom > dTo) {
-                oDRS.setValueState("Error");
-                oDRS.setValueStateText("'From' date must not be after 'To' date.");
+        // Fired by both the "From Date" and "To Date" pickers
+        onPosDateRangeChange: function () {
+            var oDates = this._checkFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
+            if (!oDates.valid) {
                 return;
             }
-            oDRS.setValueState("None");
+            var dFrom = oDates.from;
+            var dTo   = oDates.to;
             this._oPosFilterState.fromDate = dFrom;
             this._oPosFilterState.toDate   = dTo;
 
             if (dFrom && dTo) {
+                this._loadModesOfTransport("pos", dFrom, dTo);
                 this._applyPositionFilters(dFrom, dTo);
             }
         },
@@ -2234,14 +2706,8 @@ if (oMonthModel) {
 
         onPosModeChange: function (oEvent) {
             var sKey = oEvent.getParameter("key") || (oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oEvent.getSource().getSelectedKey();
-            if (sKey === "Train" || sKey === "Rail" || sKey === "02") {
-                this._oPosFilterState.motKey = "02";
-            } else if (sKey === "Truck" || sKey === "01") {
-                this._oPosFilterState.motKey = "01";
-            } else {
-                // "All" mode
-                this._oPosFilterState.motKey = " ";
-            }
+            // 02 = Rail, 01 = Truck, All = blank (all modes); other backend codes are used as they are
+            this._oPosFilterState.motKey = this._motKeyFromSelectKey(sKey);
 
             var dFrom = this._oPosFilterState.fromDate;
             var dTo   = this._oPosFilterState.toDate;
@@ -2283,7 +2749,12 @@ if (oMonthModel) {
             var sFormattedTo   = this._formatODataDate(dTo);
 
             var iCompleted = 0;
-            var iTotal     = 5;
+            var iTotal     = 2;   // PlanQtyMot + TotalSummary (the tables below are SmartTables)
+
+            // Supply, Demand, Monthly Planning Summary and Matched Positions are SmartTables:
+            // remember the dates and reload them (filters are added in onSmartTableBeforeRebind)
+            this._oPosSmtDates = { from: dFrom, to: dTo };
+            ["entSmt", "oblSmt", "monthSmt", "matchSmt"].forEach(this._rebindSmartTable, this);
             var checkDone  = function () {
                 iCompleted++;
                 if (iCompleted === iTotal) { oView.setBusy(false); }
@@ -2338,37 +2809,7 @@ if (oMonthModel) {
                 }
             });
 
-            // 1. EntDetails
-            var EntKeyPath = oModel.createKey("/EntDetails", {
-                p_FromDate: sFormattedFrom,
-                p_ToDate:   sFormattedTo
-            }) + "/Set";
-
-            oModel.read(EntKeyPath, {
-                success: function (oData) {
-                    var aResults = filterByCmdtyAndMot(oData);
-                    var oJM = oView.getModel("EntDetailData");
-                    if (oJM) { oJM.setProperty("/EntDetailSet", aResults); }
-                    checkDone();
-                },
-                error: function () { checkDone(); MessageToast.show("Error loading EntDetails."); }
-            });
-            // 2. OblDetails
-            var OblKeyPath = oModel.createKey("/OblDetails", {
-                p_FromDate: sFormattedFrom,
-                p_ToDate:   sFormattedTo
-            }) + "/Set";
-
-            oModel.read(OblKeyPath, {
-                success: function (oData) {
-                    var aResults = filterByCmdtyAndMot(oData);
-                    var oJM = oView.getModel("OblDetailData");
-                    if (oJM) { oJM.setProperty("/OblDetailSet", aResults); }
-                    checkDone();
-                },
-                error: function () { checkDone(); MessageToast.show("Error loading OblDetails."); }
-            });
-
+            // 1. EntDetails + 2. OblDetails - now the Supply / Demand SmartTables
             // 3. TotalSummary
             var TSKeyPath = oModel.createKey("/TotalSummary", {
                 p_FromDate:  sFormattedFrom,
@@ -2385,119 +2826,7 @@ if (oMonthModel) {
                 },
                 error: function () { checkDone(); MessageToast.show("Error loading TotalSummary."); }
             });
-        // 4. PositionsSummary - Monthly Planning Summary
-var PosSmryKeyPath = oModel.createKey("/PositionsSummary", {
-    p_FromDate: sFormattedFrom,
-    p_ToDate:   sFormattedTo
-}) + "/Set";
-
-Log.debug("PositionsSummary OData Path:", PosSmryKeyPath);
-
-oModel.read(PosSmryKeyPath, {
-
-    success: function (oData) {
-
-        Log.debug("PositionsSummary Backend Response:", oData);
-
-        var aResults = filterByCmdtyAndMot(oData);
-
-        Log.debug("PositionsSummary records received:", aResults.length);
-
-        // IMPORTANT:
-        // XML table is bound to PosSmryData>/PosSmrySet
-        var oJM = oView.getModel("PosSmryData");
-
-        if (oJM) {
-
-            oJM.setProperty(
-                "/PosSmrySet",
-                aResults
-            );
-
-            oJM.refresh(true);
-
-            Log.debug("Monthly Planning Summary model updated:", aResults);
-
-        } else {
-
-            Log.error("PosSmryData JSONModel not found");
-
-        }
-
-        checkDone();
-    },
-
-    error: function (oError) {
-
-        Log.error("Error loading PositionsSummary:", oError);
-
-        checkDone();
-
-        MessageToast.show(
-            "Error loading PositionsSummary."
-        );
-    }
-});
-            // 5. MatchPos
-           oModel.read("/MatchConfirm", {
-    success: function (oData) {
-
-        var aResults =
-            filterByCmdtyAndMot(oData);
-
-        // =====================================================
-        // Put the newly created MatchConfirm record FIRST
-        // =====================================================
-
-        var oNewMatch =
-            oView.getController()._oLastCreatedMatch;
-
-        if (oNewMatch && oNewMatch.Matchid) {
-
-            var iNewIndex = aResults.findIndex(function (oItem) {
-                return String(oItem.Matchid) ===
-                       String(oNewMatch.Matchid);
-            });
-
-            if (iNewIndex > -1) {
-
-                var oCreatedRecord =
-                    aResults.splice(iNewIndex, 1)[0];
-
-                // Put newly created record at TOP
-                aResults.unshift(oCreatedRecord);
-            }
-        }
-
-        // =====================================================
-        // Update Match Positions table
-        // =====================================================
-
-        var oJM =
-            oView.getModel("MatchPosData");
-
-        if (oJM) {
-
-            oJM.setProperty(
-                "/MatchPosSet",
-                aResults
-            );
-
-            oJM.refresh(true);
-        }
-
-        checkDone();
-    },
-
-    error: function () {
-
-        checkDone();
-
-        MessageToast.show(
-            "Error loading MatchConfirm data."
-        );
-    }
-});
+            // 4. PositionsSummary + 5. MatchConfirm - now the Monthly Planning Summary / Matched Positions SmartTables
         },
 
 
@@ -2509,201 +2838,22 @@ _applyNominationFilters: function (dFrom, dTo) {
     if (!dFrom || !dTo) {
         return;
     }
-
-    var oModel = this.getView().getModel();
-
-    var oView = this.getView();
-
-    oView.setBusy(true);
-
-
-    // =====================================================
-    // Format dates
-    // =====================================================
-
-    var sFormattedFrom = this._formatODataDate(dFrom);
-
-    var sFormattedTo = this._formatODataDate(dTo);
-
-
-    Log.debug("Nomination From Date:", sFormattedFrom);
-
-    Log.debug("Nomination To Date:", sFormattedTo);
-
-
-    // =====================================================
-    // Create parameterized OData path
-    // =====================================================
-
-    var sNomKeyPath = oModel.createKey(
-        "/NomDetails",
-        {
-            p_FromDate: sFormattedFrom,
-            p_ToDate: sFormattedTo
-        }
-    ) + "/Set";
-
-    Log.debug("Nomination OData Path:", sNomKeyPath);
-
-
-    // =====================================================
-    // Read Nomination Details
-    // =====================================================
-
-    oModel.read(sNomKeyPath, {
-
-        success: function (oData) {
-
-            Log.debug("Nomination OData Response:", oData);
-
-
-            var aResults =
-                oData && oData.results
-                    ? oData.results
-                    : [];
-
-
-            Log.debug("Nomination records received:", aResults.length);
-
-
-            // =================================================
-            // Set JSONModel data
-            // =================================================
-
-         var oNomModel =
-    oView.getModel("NomDetailsData");
-
-if (oNomModel) {
-
-    // Sort complete nomination data so newly created comes first
-    aResults.sort(this._sortNominationsNewestFirst.bind(this));
-
-    // Store complete nomination data
-    this._aNominationResults =
-        aResults.slice();
-
-    // Apply current filters
-    this._filterNominationTable();
-}
-
-
-            oView.setBusy(false);
-
-        }.bind(this),
-
-        error: function (oError) {
-
-            Log.error("Error loading Nomination Details:", oError);
-
-            oView.setBusy(false);
-
-            MessageToast.show(
-                "Error loading Nomination Details."
-            );
-        }
-
-    });
+    // Nominations Details is a SmartTable: remember the dates and reload it
+    // (Deal ID / Nomination ID / Commodity / Location / Status filters are added in onSmartTableBeforeRebind)
+    this._oNomSmtDates = { from: dFrom, to: dTo };
+    this._rebindSmartTable("NomPnl2Smt070");
 },
 
 _applyTicketFilters: function (dFrom, dTo) {
-
-    var oModel = this.getView().getModel();
-    var oView = this.getView();
-
-    if (!oModel) {
-        Log.error("OData model not available for Ticket Details");
+    // Fall back to the current Nominations date range when called without dates
+    dFrom = dFrom || (this._oNomFilterState && this._oNomFilterState.fromDate);
+    dTo   = dTo   || (this._oNomFilterState && this._oNomFilterState.toDate);
+    if (!dFrom || !dTo) {
         return;
     }
-
-    // Fall back to the current Nominations date range when called without dates
-    dFrom = dFrom || this._oNomFilterState.fromDate;
-    dTo = dTo || this._oNomFilterState.toDate;
-
-    // =====================================================
-    // 1. Format dates
-    // =====================================================
-
-    var sFormattedFrom =
-        this._formatODataDate(dFrom);
-
-    var sFormattedTo =
-        this._formatODataDate(dTo);
-
-
-    Log.debug("Ticket From Date:", sFormattedFrom);
-
-    Log.debug("Ticket To Date:", sFormattedTo);
-
-
-    // =====================================================
-    // 2. Create Ticket OData path
-    // =====================================================
-
-    var sTicketKeyPath = oModel.createKey(
-        "/TicketDetails",
-        {
-            p_FromDate: sFormattedFrom,
-            p_ToDate: sFormattedTo
-        }
-    ) + "/Set";
-
-    Log.debug("Ticket OData Path:", sTicketKeyPath);
-
-
-    // =====================================================
-    // 3. Read Ticket Details
-    // =====================================================
-
-    oModel.read(sTicketKeyPath, {
-
-        success: function (oData) {
-
-            Log.debug("Ticket OData Response:", oData);
-
-
-            var aResults =
-                oData && oData.results
-                    ? oData.results
-                    : [];
-
-
-            Log.debug("Ticket records received:", aResults.length);
-
-            // Newly created tickets first, then newest TicketKey first
-            aResults.sort(this._sortTicketsNewestFirst.bind(this));
-
-
-            // =================================================
-            // 4. Put data into Ticket JSON Model
-            // =================================================
-
-            var oTicketModel =
-                oView.getModel(
-                    "TicketDetailsData"
-                );
-
-
-            if (oTicketModel) {
-
-                oTicketModel.setProperty(
-                    "/TicketDetailsSet",
-                    aResults
-                );
-
-            } else {
-
-                Log.error("TicketDetailsData model not found");
-            }
-
-        }.bind(this),
-
-        error: function (oError) {
-
-            Log.error("Error loading Ticket Details:", oError);
-
-        }.bind(this)
-
-    });
+    // Ticket Details is a SmartTable: remember the dates and reload it
+    this._oTicketSmtDates = { from: dFrom, to: dTo };
+    this._rebindSmartTable("NomPnl3Smt150");
 },
 
 
@@ -2809,7 +2959,8 @@ _applyTicketFilters: function (dFrom, dTo) {
                          DealNumber: oSrc.row.DealNumber,
                          DocumentNumber: oSrc.row.DocumentNumber || oSrc.row.DealNumber,
                          DocumentItem: oSrc.row.DocumentItem || oSrc.row.PurchaseItem || "",
-                         Commodity: oSrc.row.Commodity,
+                         // Show the material code (e.g. 2312), not the commodity text (e.g. JET)
+                         Commodity: oSrc.row.Material || oSrc.row.Commodity || "",
                          DisplayQty: nSrcQty,
                          MatchedQtyFormatted: nSrcQty.toLocaleString(),
                          DisplayUOM: oSrc.row.UOM || oSrc.row.PurchaseUOM || "LB",
@@ -2861,7 +3012,7 @@ _applyTicketFilters: function (dFrom, dTo) {
                                  DealNumber: oTgt.row.DealNumber,
                                  DocumentNumber: oTgt.row.DocumentNumber || oTgt.row.DealNumber,
                                  DocumentItem: oTgt.row.DocumentItem || oTgt.row.SalesItem || "",
-                                 Commodity: oTgt.row.Commodity,
+                                 Commodity: oTgt.row.Material || oTgt.row.Commodity || "",
                                  MatchedQty: nMatchQty,
                                  MatchedQtyFormatted: nMatchQty.toLocaleString(),
                                  MatchedUOM: oTgt.row.UOM || oTgt.row.SalesUOM || "LB",
@@ -3040,7 +3191,7 @@ _applyTicketFilters: function (dFrom, dTo) {
                              var sTgtType = oChild._tgtType || "sales";
 
                              var oPayload = {
-                                 Commodity: oParent.Commodity || oChild.Commodity || oSrc.Commodity || oTgt.Commodity || "",
+                                 Commodity: oParent.Commodity || oChild.Commodity || oSrc.Material || oTgt.Material || oSrc.Commodity || oTgt.Commodity || "",
                                  Purchasedeal: "",
                                  Purchasedocument: "",
                                  Purchasedocitem: "",
@@ -3423,7 +3574,7 @@ aResults.splice(iParentIdx, 1);
     aSelectedItems.forEach(function (oItem) {
 
         var oContext =
-            oItem.getBindingContext("MatchPosData");
+            (oItem.getBindingContext("MatchPosData") || oItem.getBindingContext());
 
         if (!oContext) {
             return;
@@ -4889,39 +5040,131 @@ if (dFrom && dTo) {
             this._navigateToIntent("CommodityManagementDeal", "create");
         },
 
-        // Edit Deal: requires exactly one selected deal and passes its number to the target app
+        // // Edit Deal: requires exactly one selected deal and passes its number to the target app
+
+
+// navToEditDeals: async function () {
+
+//     var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") ||
+//                  this.byId("DlPnl2Tbl051");
+
+//     var aSelectedItems = oTable && oTable.getSelectedItems
+//         ? oTable.getSelectedItems()
+//         : [];
+
+//     if (aSelectedItems.length === 0) {
+//         MessageBox.warning("Please select a deal to edit.");
+//         return;
+//     }
+
+//     if (aSelectedItems.length > 1) {
+//         MessageBox.warning("Please select only one deal.");
+//         return;
+//     }
+
+//     var oCtx = aSelectedItems[0]
+//         .getBindingContext("DealDetailData");
+
+//     var sDealId = oCtx
+//         ? String(oCtx.getProperty("DealId") || "").trim()
+//         : "";
+
+//     if (!sDealId) {
+//         MessageBox.error("The selected row has no Deal ID.");
+//         return;
+//     }
+
+//     try {
+
+//         var oCrossAppNav =
+//             await sap.ushell.Container.getServiceAsync(
+//                 "CrossApplicationNavigation"
+//             );
+
+//         oCrossAppNav.toExternal({
+//             target: {
+//                 semanticObject: "CommodityManagementDeal",
+//                 action: "lookup"
+//             },
+//             params: {
+//                 DealId: [sDealId]
+//             }
+//         });
+
+//     } catch (oError) {
+
+//     console.error("Cross App Navigation Error:", oError);
+
+//     MessageBox.error(
+//         "Navigation Failed: " +
+//         (oError.message || oError.toString())
+//     );
+
+// }
+// },
+
+        // navToEditDeals: function () {
+        //     var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") || this.byId("DlPnl2Tbl051");
+        //     var aSelectedItems = (oTable && typeof oTable.getSelectedItems === "function") ? oTable.getSelectedItems() : [];
+
+        //     if (aSelectedItems.length === 0) {
+        //         MessageBox.warning("Please select a deal to edit.", {
+        //             title: "No Deal Selected"
+        //         });
+        //         return;
+        //     }
+        //     if (aSelectedItems.length > 1) {
+        //         MessageBox.warning("Please select only one deal to edit.", {
+        //             title: "Multiple Deals Selected"
+        //         });
+        //         return;
+        //     }
+
+        //     var oCtx = aSelectedItems[0].getBindingContext("DealDetailData");
+        //     var sDealId = oCtx ? String(oCtx.getProperty("DealId") || "").trim() : "";
+        //     if (!sDealId) {
+        //         MessageBox.error("The selected row has no Deal ID.");
+        //         return;
+        //     }
+
+        //     // Startup parameters: the target app pre-fills the filter whose name matches
+        //     var mParams = {};
+        //     DEAL_NAV_PARAM_NAMES.forEach(function (sName) {
+        //         mParams[sName] = sDealId;
+        //     });
+
+        //     this._navigateToIntent("CommodityManagementDeal", "lookup", mParams);
+        // },
         navToEditDeals: function () {
-            var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") || this.byId("DlPnl2Tbl051");
-            var aSelectedItems = (oTable && typeof oTable.getSelectedItems === "function") ? oTable.getSelectedItems() : [];
+    var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") || this.byId("DlPnl2Tbl051");
+    var aSelectedItems = (oTable && typeof oTable.getSelectedItems === "function") ? oTable.getSelectedItems() : [];
 
-            if (aSelectedItems.length === 0) {
-                MessageBox.warning("Please select a deal to edit.", {
-                    title: "No Deal Selected"
-                });
-                return;
-            }
-            if (aSelectedItems.length > 1) {
-                MessageBox.warning("Please select only one deal to edit.", {
-                    title: "Multiple Deals Selected"
-                });
-                return;
-            }
+    if (aSelectedItems.length === 0) {
+        MessageBox.warning("Please select a deal to edit.", {
+            title: "No Deal Selected"
+        });
+        return;
+    }
+    if (aSelectedItems.length > 1) {
+        MessageBox.warning("Please select only one deal to edit.", {
+            title: "Multiple Deals Selected"
+        });
+        return;
+    }
 
-            var oCtx = aSelectedItems[0].getBindingContext("DealDetailData");
-            var sDealId = oCtx ? String(oCtx.getProperty("DealId") || "").trim() : "";
-            if (!sDealId) {
-                MessageBox.error("The selected row has no Deal ID.");
-                return;
-            }
+    var oCtx = aSelectedItems[0].getBindingContext() || aSelectedItems[0].getBindingContext("DealDetailData");
+    var sDealId = oCtx ? String(oCtx.getProperty("DealId") || "").trim() : "";
+    if (!sDealId) {
+        MessageBox.error("The selected row has no Deal ID.");
+        return;
+    }
 
-            // Startup parameters: the target app pre-fills the filter whose name matches
-            var mParams = {};
-            DEAL_NAV_PARAM_NAMES.forEach(function (sName) {
-                mParams[sName] = sDealId;
-            });
+    // Open the deal's detail page directly using the app-specific route
+    var sRoute = DEAL_DETAIL_ROUTE.replace("{0}", encodeURIComponent(sDealId));
 
-            this._navigateToIntent("CommodityManagementDeal", "lookup", mParams);
-        },
+   this._navigateToIntent("CommodityManagementDeal", "display", null, sRoute);
+},
+        
 
         navToSearchDeals: function () {
             this._navigateToIntent("CommodityManagementDeal", "lookup");
@@ -4952,7 +5195,7 @@ if (dFrom && dTo) {
             // Map selected nomination rows into ticketModel items
             var aItems = [];
             aSelectedItems.forEach(function (oItem) {
-                var oCtx = oItem.getBindingContext("NomDetailsData");
+                var oCtx = (oItem.getBindingContext("NomDetailsData") || oItem.getBindingContext());
                 if (!oCtx) { return; }
                 var oRow = oCtx.getObject() || {};
                 var oSchedDate = _parseDate(oRow.ScheduleDate) || new Date();
@@ -5591,14 +5834,14 @@ if (dFrom && dTo) {
         },
 
         // Cancel / Reverse / Upload ticket are not implemented yet
-        onFeatureInProgress: function () {
-            MessageBox.information("Development in progress.", {
-                title: "Coming Soon"
-            });
-        },
+        // onFeatureInProgress: function () {
+        //     MessageBox.information("Development in progress.", {
+        //         title: "Coming Soon"
+        //     });
+        // },
 
 
-        _navigateToIntent: function (sSemanticObject, sAction, mParams) {
+        _navigateToIntent: function (sSemanticObject, sAction, mParams, sAppSpecificRoute) {
             // sap/ushell/Container is only loaded when running inside the FLP
             var Container = sap.ui.require("sap/ushell/Container");
             if (!Container) {
@@ -5618,6 +5861,9 @@ if (dFrom && dTo) {
             if (mParams) {
                 oTarget.params = mParams;
             }
+            if (sAppSpecificRoute) {
+    oTarget.appSpecificRoute = sAppSpecificRoute;
+}
             var oComponent = this.getOwnerComponent();
             var oNavigation;
 
@@ -5731,6 +5977,225 @@ if (dFrom && dTo) {
                 }
             }
         },
+
+
+
+        // copy deal rows //
+
+
+onCopyRows: function () {
+
+    var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") ||
+                 this.byId("DlPnl2Tbl051");
+
+    if (!oTable) {
+        MessageToast.show("Deal Details table not found.");
+        return;
+    }
+
+    var aSelectedItems = oTable.getSelectedItems();
+
+    if (!aSelectedItems.length) {
+        MessageToast.show("Please select at least one row.");
+        return;
+    }
+
+    var aHeaders = oTable.getColumns().map(function (oColumn) {
+        var oHeader = oColumn.getHeader();
+        return oHeader && oHeader.getText ? oHeader.getText() : "";
+    });
+
+    var aRows = aSelectedItems.map(function (oItem) {
+        return oItem.getCells().map(function (oCell) {
+
+            if (oCell.getText) {
+                return oCell.getText();
+            }
+
+            if (oCell.getValue) {
+                return oCell.getValue();
+            }
+
+            if (oCell.getNumber) {
+                return oCell.getNumber();
+            }
+
+            return "";
+
+        }).join("\t");
+    });
+
+    var sText = [aHeaders.join("\t")]
+        .concat(aRows)
+        .join("\n");
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+
+        navigator.clipboard.writeText(sText)
+            .then(function () {
+                MessageToast.show("Selected rows copied successfully.");
+            })
+            .catch(function () {
+                MessageToast.show("Unable to copy selected rows.");
+            });
+
+    } else {
+        MessageToast.show("Clipboard access is unavailable.");
+    }
+},
+
+
+// Table Setting
+
+onTableSettings: function () {
+
+    var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") ||
+                 this.byId("DlPnl2Tbl051");
+
+    if (!oTable) {
+        MessageToast.show("Deal Details table not found.");
+        return;
+    }
+
+    var aColumns = oTable.getColumns();
+
+    var oVBox = new sap.m.VBox({
+        items: aColumns.map(function (oColumn, iIndex) {
+
+            var oHeader = oColumn.getHeader();
+
+            var sTitle = oHeader && oHeader.getText
+                ? oHeader.getText()
+                : "Column " + (iIndex + 1);
+
+            return new sap.m.CheckBox({
+                text: sTitle,
+                selected: oColumn.getVisible(),
+
+                select: function (oEvent) {
+                    oColumn.setVisible(
+                        oEvent.getParameter("selected")
+                    );
+                }
+            });
+        })
+    });
+
+    var oDialog = new sap.m.Dialog({
+        title: "Table Settings",
+        contentWidth: "350px",
+        content: [oVBox],
+
+        beginButton: new sap.m.Button({
+            text: "Close",
+            press: function () {
+                oDialog.close();
+            }
+        }),
+
+        afterClose: function () {
+            oDialog.destroy();
+        }
+    });
+
+    oDialog.open();
+},
+
+// export deal data
+
+
+onExportExcel: function () {
+
+    var oTable = this.byId("MainPnlFra011--DlPnl2Tbl051") ||
+                 this.byId("DlPnl2Tbl051");
+
+    if (!oTable) {
+        MessageToast.show("Deal Details table not found.");
+        return;
+    }
+
+    var oModel = this.getView().getModel("DealDetailData");
+
+    var aData = oModel
+        ? oModel.getProperty("/DealDetailSet") || []
+        : [];
+
+    if (!aData.length) {
+        MessageToast.show("No data available to export.");
+        return;
+    }
+
+    var aColumns = oTable.getColumns().filter(function (oColumn) {
+        return oColumn.getVisible();
+    });
+
+    var aHeaders = aColumns.map(function (oColumn) {
+        var oHeader = oColumn.getHeader();
+        return oHeader && oHeader.getText ? oHeader.getText() : "";
+    });
+
+    var aFields = aColumns.map(function (oColumn) {
+
+        var aItems = oTable.getItems();
+        var oCell = aItems.length
+            ? aItems[0].getCells()[oTable.indexOfColumn(oColumn)]
+            : null;
+
+        if (!oCell || !oCell.getBindingInfo) {
+            return null;
+        }
+
+        var oBindingInfo = oCell.getBindingInfo("text") ||
+                           oCell.getBindingInfo("title") ||
+                           oCell.getBindingInfo("value");
+
+        return oBindingInfo && oBindingInfo.parts &&
+               oBindingInfo.parts.length
+            ? oBindingInfo.parts[0].path
+            : null;
+    });
+
+    var aCSVRows = [aHeaders];
+
+    aData.forEach(function (oItem) {
+
+        var aValues = aFields.map(function (sField) {
+            return sField && oItem[sField] != null
+                ? oItem[sField]
+                : "";
+        });
+
+        aCSVRows.push(aValues);
+    });
+
+    var sCSV = aCSVRows.map(function (aRow) {
+
+        return aRow.map(function (sValue) {
+            return '"' + String(sValue).replace(/"/g, '""') + '"';
+        }).join(",");
+
+    }).join("\r\n");
+
+    var oBlob = new Blob(
+        ["\uFEFF" + sCSV],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    var sURL = URL.createObjectURL(oBlob);
+
+    var oLink = document.createElement("a");
+    oLink.href = sURL;
+    oLink.download = "Deal_Details.csv";
+
+    document.body.appendChild(oLink);
+    oLink.click();
+
+    document.body.removeChild(oLink);
+    URL.revokeObjectURL(sURL);
+
+    MessageToast.show("Export completed successfully.");
+},
+
 
         onDealToggleFullScreen: function (oEvent) {
             this._toggleGenericTableFullScreen(oEvent, {

@@ -2,36 +2,56 @@
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
     xmlns:f="sap.f"
+    xmlns:tnt="sap.tnt"
     xmlns:core="sap.ui.core"
     >
- <Page id="MainPnlPg001" class="compactLayout appPage" showHeader="false">
+ <Page id="MainPnlPg001" class="compactLayout appPage" showHeader="false" enableScrolling="false">
 
     <!-- App header: plain white. Title on the left, logo on the right.
          (The brand gradient lives on the tab bar only.) -->
     <HBox id="MainPnlBar002" class="appHeader" justifyContent="SpaceBetween" alignItems="Center">
-        <HBox id="MainPnlHbx003" alignItems="Baseline" class="appHeaderTitle">
+        <HBox id="MainPnlHbx003" alignItems="Center" class="appHeaderTitle">
+            <Button id="MainPnlBtnMenu" icon="sap-icon://menu2" type="Transparent"
+                tooltip="Collapse / expand menu" press=".onToggleSideNav" class="sideNavToggle" />
             <Text id="MainPnlTtl003" text="{i18n>headerTitleMain}" class="appHeaderTitleMain" />
             <Text id="MainPnlTtl004" text="{i18n>headerTitleAccent}" class="appHeaderTitleAccent" />
         </HBox>
         <Image id="MainPnlImg005" class="c_logo" src="../Images/Gens-logo.png" />
     </HBox>
 
-        <IconTabBar id="MainPnlITB009"
-            class="brandIconTabBar"
-            headerMode="Inline"
-            >
-            <items>
-                <IconTabFilter id="MainPnlITF010" text="Contracts Overview" key="deals" icon="sap-icon://document">
-                           <core:Fragment id="MainPnlFra011" fragmentName = "genslogiques.logisticsdashboard.fragments.DealsOverview" type = "XML" />
-                </IconTabFilter>
-               <IconTabFilter id="MainPnlITF012" text="Logistics Planning" key="position" icon="sap-icon://vertical-bar-chart-2">
-                       <core:Fragment id="MainPnlFra013" fragmentName = "genslogiques.logisticsdashboard.fragments.PositionManagement" type = "XML" />
-                </IconTabFilter>
-                <IconTabFilter id="MainPnlITF014" text="Nominations" key="nominations" icon="sap-icon://activity-individual">
-                       <core:Fragment id="MainPnlFra015" fragmentName = "genslogiques.logisticsdashboard.fragments.Nominations" type = "XML" />
-                </IconTabFilter>
+    <!-- Body: vertical menu on the left, selected screen on the right (replaces the top IconTabBar) -->
+    <HBox id="MainPnlBody006" class="appBody" renderType="Bare">
 
-            </items>
-        </IconTabBar>
+        <tnt:SideNavigation id="MainPnlSideNav007"
+            class="brandSideNav"
+            expanded="true"
+            selectedKey="deals"
+            itemSelect=".onSideNavSelect">
+            <tnt:item>
+                <tnt:NavigationList id="MainPnlNavList008">
+                    <tnt:NavigationListItem id="MainPnlNavDeals" key="deals"
+                        text="Contracts Overview" icon="sap-icon://document" />
+                    <tnt:NavigationListItem id="MainPnlNavPos" key="position"
+                        text="Logistics Planning" icon="sap-icon://vertical-bar-chart-2" />
+                    <tnt:NavigationListItem id="MainPnlNavNom" key="nominations"
+                        text="Nominations" icon="sap-icon://activity-individual" />
+                </tnt:NavigationList>
+            </tnt:item>
+        </tnt:SideNavigation>
+
+        <!-- "brandIconTabBar" class kept so the existing card / table styles still apply.
+             Fragment ids MainPnlFra011/013/015 are unchanged (the controller uses them). -->
+        <NavContainer id="MainPnlNav009" class="brandIconTabBar appContent" height="100%" width="auto" defaultTransitionName="show">
+            <ScrollContainer id="MainPnlScr010" class="appScreen" vertical="true" horizontal="false" height="100%" width="100%">
+                <core:Fragment id="MainPnlFra011" fragmentName="genslogiques.logisticsdashboard.fragments.DealsOverview" type="XML" />
+            </ScrollContainer>
+            <ScrollContainer id="MainPnlScr012" class="appScreen" vertical="true" horizontal="false" height="100%" width="100%">
+                <core:Fragment id="MainPnlFra013" fragmentName="genslogiques.logisticsdashboard.fragments.PositionManagement" type="XML" />
+            </ScrollContainer>
+            <ScrollContainer id="MainPnlScr014" class="appScreen" vertical="true" horizontal="false" height="100%" width="100%">
+                <core:Fragment id="MainPnlFra015" fragmentName="genslogiques.logisticsdashboard.fragments.Nominations" type="XML" />
+            </ScrollContainer>
+        </NavContainer>
+    </HBox>
     </Page>
 </mvc:View>

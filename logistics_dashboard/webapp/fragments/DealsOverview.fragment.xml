@@ -3,49 +3,83 @@
     xmlns:ld="sap.ui.core.LayoutData"
     xmlns="sap.m" 
     xmlns:core="sap.ui.core" 
-    xmlns:f="sap.f">
+    xmlns:f="sap.f"
+    xmlns:smartTable="sap.ui.comp.smarttable">
 <Panel id="DlPnl1Pnl001" class="sapUiSmallMargin">
-    <Title id="DlPnl1Ttl002" text="O/E Schedule" level="H3" class="sapUiTinyMargin" />
-            <HBox id="DlPnl1Hbx003" alignItems="Center" justifyContent="Start" class="oeFilters">
-                    <Label id="DlPnl1Lbl004"  text="DateRange :"></Label>
-                    <DateRangeSelection id="DlPnl1DRS005"
+    <!-- Heading + Reset Filters / Hide Filters at the top right -->
+    <OverflowToolbar id="DlPnl1FltBar" style="Clear" class="oeFilterBar">
+        <Title id="DlPnl1Ttl002" text="O/E Schedule" level="H3" class="sapUiTinyMargin" />
+        <ToolbarSpacer id="DlPnl1FltSpc"/>
+        <Button id="DlPnl1FltReset" icon="sap-icon://reset" type="Transparent"
+            tooltip="Reset all filters to their defaults" press=".onResetDealFilters"/>
+        <Button id="DlPnl1FltToggle" type="Transparent" press=".onToggleFilters"
+            tooltip="{= ${view>/hideDealFilters} ? 'Show Filters' : 'Hide Filters' }"
+            icon="{= ${view>/hideDealFilters} ? 'sap-icon://show' : 'sap-icon://hide' }">
+            <customData><core:CustomData key="flag" value="hideDealFilters"/></customData>
+        </Button>
+    </OverflowToolbar>
+            <HBox id="DlPnl1Hbx003" alignItems="Center" justifyContent="Start" class="oeFilters oeFilterGrid3" visible="{= !${view>/hideDealFilters} }">
+                    <Label id="DlPnl1Lbl004"  text="From Date :"></Label>
+                    <DatePicker id="DlPnl1DPFrom"
                         displayFormat="MM/dd/yyyy"
-                        placeholder="MM/DD/YYYY - MM/DD/YYYY"
+                        placeholder="MM/DD/YYYY"
+                        width="100%"
+                        change=".onDealDateRangeChange" />
+                    <Label id="DlPnl1Lbl031"  text="To Date :"></Label>
+                    <DatePicker id="DlPnl1DPTo"
+                        displayFormat="MM/dd/yyyy"
+                        placeholder="MM/DD/YYYY"
+                        width="100%"
                         change=".onDealDateRangeChange" />
                     <Label id="DlPnl1Lbl006"  text="Mode :"></Label>
-                    <Select id="DlPnl1SgB007" selectedKey="Truck" change=".onDealModeChange" width="8rem" class="oeModeSelect">
-                        <items>
-                            <!-- <core:ListItem id="DlPnl1SBI007" key="All" text="All" icon="sap-icon://multiselect-all" /> -->
-                            <core:ListItem id="DlPnl1SBI009" key="Truck" text="Truck" icon="sap-icon://shipping-status" />
-                            <core:ListItem id="DlPnl1SBI008" key="Train" text="Rail" icon="sap-icon://cargo-train" />
-                        </items>
+                    <Select id="DlPnl1SgB007" selectedKey="01" change=".onDealModeChange" width="100%" class="oeModeSelect"
+                        items="{ModeData>/DealModes}">
+                        <!-- Mode of Transport from the backend: /ModeOfTransport(p_FromDate,p_ToDate)/Set -->
+                        <core:ListItem id="DlPnl1SBI009" key="{ModeData>ModeOfTransport}" text="{ModeData>ModeOfTransportDesc}"
+                            icon="{= ${ModeData>ModeOfTransport} === '02' ? 'sap-icon://cargo-train' : (${ModeData>ModeOfTransport} === 'All' ? 'sap-icon://multiselect-all' : 'sap-icon://shipping-status') }" />
                     </Select>
-                     <Label id="DlPnl1Lbl010" text="Commodity :" class="oeFiltersPushRight"></Label>
-                    <MultiComboBox id="DlPnl1Cbo011" placeholder="Select Commodity" width="240px" selectionChange=".onDealCommoditySelectionFinish" selectionFinish=".onDealCommoditySelectionFinish" items="{UniqDealCmdtyData>/UniqDealCmdtySet}">
-                        <items>
-                            <core:Item id="DlPnl1Ite012" key="{UniqDealCmdtyData>Commodity}" text="{UniqDealCmdtyData>Commodity}"/>
-                            <!-- <core:Item id="DlPnl1Ite013" key="SOYBNOIL" text="SOYBNOIL"/> -->
-                            <!-- <core:Item id="DlPnl1Ite014" key="CRUACCE01" text="CRUACCE01"/> -->
-                            
-                            </items>
-                    </MultiComboBox>
-            <!-- <Label 
-    id="DlPnl1Lbl014" 
-    text="Market Zone :" />
-
-<MultiComboBox
-    id="DlPnl1Cbo015"
-    placeholder="All Zones"
-    width="100%"
-    items="{/MKZone}">
-
-    <core:Item
-        id="_IDGenItem3E"
-        key="{MarketZone}"
-        text="{MarketZone}" />
-
-</MultiComboBox> -->
             </HBox>
+
+            <!-- Line 2: Material Group + Commodity, starting at the left and filling the whole line -->
+                    <HBox id="DlPnl1Hbx030" alignItems="Start" class="oeFilters oeMatGroupRow oeFilterGrid2" visible="{= !${view>/hideDealFilters} }">
+                        <Label id="_IDGenLabel61" text="Material Group :" ></Label>
+                       <MultiComboBox id="_IDGenMultiComboBox" placeholder="Select Material Group" width="100%"
+                           showSecondaryValues="true"
+                           selectionFinish=".onDealMaterialGroupSelectionFinish"
+                           items="{MaterialGroupData>/MaterialGroupSet}">
+                           <layoutData>
+                               <FlexItemData id="DlPnl1Fid032" growFactor="1" />
+                           </layoutData>
+                           <items>
+                               <core:ListItem id="DlPnl1MgItm010" key="{MaterialGroupData>MaterialGroup}" text="{MaterialGroupData>DisplayText}" additionalText="{MaterialGroupData>MaterialGroup}"/>
+                           </items>
+                       </MultiComboBox>
+
+                     <Label id="DlPnl1Lbl010" text="Commodity :"></Label>
+               <MultiComboBox
+                  id="DlPnl1Cbo011"
+                  
+                  width="100%"
+                  placeholder="{= ${MaterialDescData>/MaterialDescSet}.length > 0 ? 'Select Materials' : 'Select Material Group first' }"
+                  enabled="{= ${MaterialDescData>/MaterialDescSet}.length > 0 }"
+                  showSecondaryValues="true"
+                  selectionFinish=".onDealCommoditySelectionFinish"
+                  items="{MaterialDescData>/MaterialDescSet}">
+
+                   <layoutData>
+                       <FlexItemData id="DlPnl1Fid033" growFactor="1" />
+                   </layoutData>
+                   <items>
+                    <core:ListItem
+                       id="DlPnl1Ite012"
+                       key="{MaterialDescData>Material}"
+                       text="{MaterialDescData>Material}"
+                       additionalText="{MaterialDescData>MaterialName}" />
+                   </items>
+
+                </MultiComboBox>
+                    </HBox>
+
            
     
     <f:GridContainer id="DlPnl1Grd018" 
@@ -70,8 +104,12 @@
         <ColumnListItem id="DlPnl1ClL030" vAlign="Inherit">
             <cells>
                 <Text id="DlPnl1Txt031" text="{dealQtyMotData>Commodity}" />
-                <Text id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" />
-                <Text id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" />
+                <!-- <Text id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" /> -->
+                <Link id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" />
+
+                <!-- <Text id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" /> -->
+                <Link id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" />
+
             </cells>
         </ColumnListItem>
     </items>
@@ -92,130 +130,174 @@
     <Button id="DlPnl2Btn040"  icon="sap-icon://refresh" type="Ghost"    press="onDealsRefresh"/>
 </OverflowToolbar>
 <VBox id="DlPnl2Vbx041" class="dealsFlexBody">
-    <OverflowToolbar id="DlPnl2Tbr042">
-        <Title id="DlPnl2Ttl043" text="Deals Details( )"  />
-        <ToolbarSpacer id="DlPnl2Too044"></ToolbarSpacer>
-            <Button id="loadMoreDealsBtn" 
-            text="Load More" 
-            type="Transparent" 
-            icon="sap-icon://down" 
-            press=".onLoadMoreDeals" 
-            visible="{DealDetailData>/hasMore}" />
-        <Button id="DlPnl2Btn049" icon="{= ${view>/isTableFullScreen} ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen'}" 
-        tooltip="{= ${view>/isTableFullScreen} ? 'Exit Full Screen' : 'Full Screen'}"
-        type="Transparent" press=".onDealToggleFullScreen"/>
-
-    </OverflowToolbar>
-<!-- Table Header section& Button -->
+   <!-- Deal Details as a SmartTable: Standard view selector, settings dialog (Columns / Sort / Filter),
+        column header sort & filter, row count and Excel export come from the SmartTable.
+        Data: DealDetail(p_FromDate, p_ToDate, p_MoT)/Set - the path and filters are set in onDealBeforeRebind. -->
     <ScrollContainer id="DlPnl2Scr050" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
-    <Table id="DlPnl2Tbl051" mode="MultiSelect" fixedLayout="false" items="{DealDetailData>/DealDetailSet}" sticky="ColumnHeaders,HeaderToolbar">
-        <!-- Table Body  -->
+    <smartTable:SmartTable id="DlPnl2Smt060"
+        entitySet="DealDetailSet"
+        tableType="ResponsiveTable"
+        header="Deal Details"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.DealDetailsTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        requestAtLeastFields="DealId"
+        beforeRebindTable=".onDealBeforeRebind"
+        initialise=".onDealSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
+            <OverflowToolbar id="DlPnl2Tbr042" design="Transparent">
+                <ToolbarSpacer id="DlPnl2Too044"/>
+                <Button id="DlPnl2Btn049" icon="{= ${view>/isTableFullScreen} ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen'}"
+                    tooltip="{= ${view>/isTableFullScreen} ? 'Exit Full Screen' : 'Full Screen'}"
+                    type="Transparent" press=".onDealToggleFullScreen"/>
+            </OverflowToolbar>
+        </smartTable:customToolbar>
+    <Table id="DlPnl2Tbl051" mode="MultiSelect" fixedLayout="false" growing="true" growingThreshold="100" sticky="ColumnHeaders,HeaderToolbar">
         <columns>
             <Column id="DlPnl2Col052">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DealId", "leadingProperty": "DealId", "sortProperty": "DealId", "filterProperty": "DealId", "columnIndex": 0}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt053" text="Deal ID" />
                 </header>
             </Column>
+            <Column id="_IDGenColumn" >
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DealItemId", "leadingProperty": "DealItemId", "sortProperty": "DealItemId", "filterProperty": "DealItemId", "columnIndex": 1}'/></customData>
+              <header>
+               <Text id="_IDGenText224" text="DealItem Id"></Text>
+              </header>
+            </Column>
   <Column id="DlPnl2Col066">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "TradeDate", "leadingProperty": "TradeDate", "sortProperty": "TradeDate", "filterProperty": "TradeDate", "columnIndex": 2}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt067" text="Trade Date" />
                 </header>
             </Column>
 
             <Column id="DlPnl2Col074">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleDate", "leadingProperty": "ScheduleDate", "sortProperty": "ScheduleDate", "filterProperty": "ScheduleDate", "columnIndex": 3}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt075" text="Schedule Date" />
                 </header>
             </Column>
             <Column id="DlPnl2Col060">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "Commodity", "leadingProperty": "Commodity", "sortProperty": "Commodity", "filterProperty": "Commodity", "columnIndex": 4}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt061" text="Commodity" />
                 </header>
             </Column>
             <Column id="DlPnl2Col060E">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "CommodityDescription", "leadingProperty": "CommodityDescription", "sortProperty": "CommodityDescription", "filterProperty": "CommodityDescription", "columnIndex": 5}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt061E" text="CommodityDescription" />
                 </header>
             </Column>
             <Column id="DlPnl2Col092">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransportText", "leadingProperty": "ModeOfTransportText", "sortProperty": "ModeOfTransportText", "filterProperty": "ModeOfTransportText", "columnIndex": 6}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt093" text="MOT" />
                 </header>
             </Column>
             <Column id="DlPnl2Col054">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "CounterParty", "leadingProperty": "CounterParty", "sortProperty": "CounterParty", "filterProperty": "CounterParty", "columnIndex": 7}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt055" text="CounterParty" />
                 </header>
             </Column>
             <Column id="DlPnl2Col056">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "CounterPartyName", "leadingProperty": "CounterPartyName", "sortProperty": "CounterPartyName", "filterProperty": "CounterPartyName", "columnIndex": 8}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt057" text="CounterParty Name" />
                 </header>
             </Column>
             <Column id="DlPnl2Col058">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DealType", "leadingProperty": "DealType", "sortProperty": "DealType", "filterProperty": "DealType", "columnIndex": 9}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt059" text="Deal Type" />
                 </header>
             </Column>
             <Column id="DlPnl2Col062">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "Status", "leadingProperty": "Status", "sortProperty": "Status", "filterProperty": "Status", "columnIndex": 10}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt063" text="Status" />
                 </header>
             </Column>
             <Column id="DlPnl2Col064">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "ContractNumber", "leadingProperty": "ContractNumber", "sortProperty": "ContractNumber", "filterProperty": "ContractNumber", "columnIndex": 11}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt065" text="Contract Number" />
                 </header>
             </Column>
+
+            <Column id="_IDGenColumn55" >
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "ContractItem", "leadingProperty": "ContractItem", "sortProperty": "ContractItem", "filterProperty": "ContractItem", "columnIndex": 12}'/></customData>
+             <header>
+             <Text id="_IDGenText221" text="Contract Item"></Text>
+             </header>
+            </Column>
           
             <Column id="DlPnl2Col068">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DeliveryStart", "leadingProperty": "DeliveryStart", "sortProperty": "DeliveryStart", "filterProperty": "DeliveryStart", "columnIndex": 13}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt069" text="Valid From" />
                 </header>
             </Column>
             <Column id="DlPnl2Col070">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DeliveryEnd", "leadingProperty": "DeliveryEnd", "sortProperty": "DeliveryEnd", "filterProperty": "DeliveryEnd", "columnIndex": 14}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt071" text="Valid To" />
                 </header>
             </Column>
             <Column id="DlPnl2Col070E">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleQty", "leadingProperty": "ScheduleQty", "sortProperty": "ScheduleQty", "filterProperty": "ScheduleQty", "columnIndex": 15}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt071E" text="Schedule Quantity" />
                 </header>
             </Column>
 
             <Column id="_IDGenColumn38" >
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "UOM", "leadingProperty": "UOM", "sortProperty": "UOM", "filterProperty": "UOM", "columnIndex": 16}'/></customData>
                <header>
                <Text id="_IDGenText67" text="UOM"/>
                </header>
             </Column>
             
             <Column id="DlPnl2Col076">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "CallOffQty", "leadingProperty": "CallOffQty", "sortProperty": "CallOffQty", "filterProperty": "CallOffQty", "columnIndex": 17}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt077" text="Called-of Quantity"/>
                 </header>
             </Column>
             <Column id="DlPnl2Col078">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DiffQty", "leadingProperty": "DiffQty", "sortProperty": "DiffQty", "filterProperty": "DiffQty", "columnIndex": 18}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt079" text="Difference Quantity"/>
                 </header>
             </Column>
             <Column id="DlPnl2Col080">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "OriginName", "leadingProperty": "OriginName", "sortProperty": "OriginName", "filterProperty": "OriginName", "columnIndex": 19}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt081" text="Origin" />
                 </header>
             </Column>
             <Column id="DlPnl2Col082">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "Origin", "leadingProperty": "Origin", "sortProperty": "Origin", "filterProperty": "Origin", "columnIndex": 20}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt083" text="Origin ID" />
                 </header>
             </Column>
             <Column id="DlPnl2Col084">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "DestinationName", "leadingProperty": "DestinationName", "sortProperty": "DestinationName", "filterProperty": "DestinationName", "columnIndex": 21}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt085" text="Destination" />
                 </header>
             </Column>
             <Column id="DlPnl2Col086">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "Destination", "leadingProperty": "Destination", "sortProperty": "Destination", "filterProperty": "Destination", "columnIndex": 22}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt087" text="Destination ID" />
                 </header>
@@ -223,6 +305,7 @@
            
             
             <Column id="DlPnl2Col094">
+                <customData><core:CustomData key="p13nData" value='\{"columnKey": "Pricing", "leadingProperty": "Pricing", "sortProperty": "Pricing", "filterProperty": "Pricing", "columnIndex": 23}'/></customData>
                 <header>
                     <Text id="DlPnl2Txt095" text="Pricing" />
                 </header>
@@ -231,68 +314,75 @@
         <items>
         <ColumnListItem id="DlPnl2ClL096" type="Inactive">
             <cells>
-                <Text id="DlPnl2Txt097" text="{DealDetailData>DealId}" />
+                <Text id="DlPnl2Txt097" text="{DealId}" />
+
+                <Text id="_IDGenText225"  text="{DealItemId}" />
+
 
                  <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="DlPnl2Txt104" text="{
-                path: 'DealDetailData>TradeDate',
+                path: 'TradeDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }" />
 
                 <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="DlPnl2Txt108"  text="{
-                path: 'DealDetailData>ScheduleDate',
+                path: 'ScheduleDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }"/>
-                <Text id="DlPnl2Txt101" text="{DealDetailData>Commodity}" />
-                 <Text id="DlPnl2Txt101E" text="{DealDetailData>CommodityDescription}" />
+                <Text id="DlPnl2Txt101" text="{Commodity}" />
+                 <Text id="DlPnl2Txt101E" text="{CommodityDescription}" />
 
-                <Text id="DlPnl2Txt117" text="{DealDetailData>ModeOfTransportText}" />
-                <Text id="DlPnl2Txt098" text="{DealDetailData>CounterParty}" />
-                <Text id="DlPnl2Txt099" text="{DealDetailData>CounterPartyName}" />
-                <Text id="DlPnl2Txt100" text="{DealDetailData>DealType}" />
+                <Text id="DlPnl2Txt117" text="{ModeOfTransportText}" />
+                <Text id="DlPnl2Txt098" text="{CounterParty}" />
+                <Text id="DlPnl2Txt099" text="{CounterPartyName}" />
+                <Text id="DlPnl2Txt100" text="{DealType}" />
                 
-                <ObjectStatus id="DlPnl2Obj102" inverted="true" text="{DealDetailData>Status}" state="{= ${DealDetailData>Status} === 'Active' ? 'Success' : 'Warning'}" />
-                <Text id="DlPnl2Txt103" text="{DealDetailData>ContractNumber}"/>
+                <ObjectStatus id="DlPnl2Obj102" inverted="true" text="{Status}" state="{= ${Status} === 'Active' ? 'Success' : 'Warning'}" />
+                <Text id="DlPnl2Txt103" text="{ContractNumber}"/>
+                <Text id="_IDGenText222" text="{ContractItem}"/>
                
                 
                       <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="DlPnl2Txt108E"  text="{
-                path: 'DealDetailData>DeliveryStart',
+                path: 'DeliveryStart',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }"/>
                       <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="DlPnl2Txt108A"  text="{
-                path: 'DealDetailData>DeliveryEnd',
+                path: 'DeliveryEnd',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MMM/dd' 
+                      pattern: 'yyyy/MM/dd' 
                       }
                       }"/>
                      
-                <Text id="DlPnl2Txt109" text="{DealDetailData>ScheduleQty}" />
+                <Text id="DlPnl2Txt109" text="{ScheduleQty}" />
 
-                <Text id="IDGenText164"  text="{DealDetailData>UOM}"/>
-                <Text id="DlPnl2Txt110" text="{DealDetailData>CallOffQty}"/> 
-                <Text id="DlPnl2Txt112" text="{DealDetailData>DiffQty}" />
-                <Text id="DlPnl2Txt113" text="{DealDetailData>OriginName}" />
-                <Text id="DlPnl2Txt114" text="{DealDetailData>Origin}" />
-                <Text id="DlPnl2Txt115" text="{DealDetailData>DestinationName}" />
-                <Text id="DlPnl2Txt116" text="{DealDetailData>Destination}" />
+                <Text id="IDGenText164"  text="{UOM}"/>
+                <Text id="DlPnl2Txt110" text="{CallOffQty}"/> 
+                <Text id="DlPnl2Txt112" text="{DiffQty}" />
+                <Text id="DlPnl2Txt113" text="{OriginName}" />
+                <Text id="DlPnl2Txt114" text="{Origin}" />
+                <Text id="DlPnl2Txt115" text="{DestinationName}" />
+                <Text id="DlPnl2Txt116" text="{Destination}" />
                 
 
-                <Text id="DlPnl2Txt118" text="{DealDetailData>Pricing}" />
+                <Text id="DlPnl2Txt118" text="{Pricing}" />
             </cells>
         </ColumnListItem>
     </items>
     </Table>
+    </smartTable:SmartTable>
     </ScrollContainer>
-</VBox >
+ </VBox >
+
+
 </Panel>
 
 

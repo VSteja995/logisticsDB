@@ -3,7 +3,11 @@
   "sap.app": {
     "id": "genslogiques.logisticsdashboard",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [""],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -53,7 +57,9 @@
         "sap.f": {},
         "sap.ui.layout": {},
         "sap.ui.table": {},
-        "sap.ui.unified": {}
+        "sap.ui.unified": {},
+        "sap.tnt": {},
+        "sap.ui.comp": {}
       }
     },
     "contentDensities": {
@@ -64,7 +70,9 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "genslogiques.logisticsdashboard.i18n.i18n"
+          "bundleName": "genslogiques.logisticsdashboard.i18n.i18n",
+          "supportedLocales": [""],
+          "fallbackLocale": ""
         }
       },
       "": {
@@ -109,6 +117,7 @@
           "id": "View1",
           "name": "View1"
         }
+     
       }
     },
     "rootView": {

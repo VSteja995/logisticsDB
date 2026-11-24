@@ -90,7 +90,7 @@ html, body, .sapUiBody {
 }
 
 .appHeaderTitle .appHeaderTitleAccent {
-    color: #f07a1a !important;
+    color: #1f2f6b !important;
 }
 
 /* ─── Tab bar — the only place the gradient is used ─── */
@@ -236,6 +236,63 @@ html, body, .sapUiBody {
 /* Commodity label + box sit at the right end of the row */
 .oeFilters .oeFiltersPushRight {
     margin-left: auto !important;
+}
+
+/* Line 2 of the O/E filters: Material Group + Commodity start at the left,
+   stay on one line, and the two dropdowns share the full width */
+.oeFilters.oeMatGroupRow {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    margin-top: 0 !important;
+}
+.oeFilters.oeMatGroupRow .sapMLabel {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+}
+.oeFilters.oeMatGroupRow .sapMMultiComboBox {
+    min-width: 0 !important;
+}
+
+/* O/E filters as a grid: each line runs edge to edge, label + box per slot.
+   Line 1 (From / To / Mode): 3 equal slots. Line 2 (Material Group / Commodity): 2 equal slots. */
+.oeFilters.oeFilterGrid3,
+.oeFilters.oeFilterGrid2 {
+    display: grid !important;
+    align-items: center !important;
+    column-gap: 12px !important;
+    row-gap: 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    margin-left: 0 !important;
+}
+.oeFilters.oeFilterGrid3 {
+    grid-template-columns: auto minmax(8rem, 1fr) auto minmax(8rem, 1fr) auto minmax(8rem, 1fr);
+    margin-bottom: 10px !important;
+}
+.oeFilters.oeFilterGrid2 {
+    grid-template-columns: auto minmax(10rem, 1fr) auto minmax(10rem, 1fr);
+    margin-top: 0 !important;
+}
+/* each label / box wrapper is a grid cell */
+.oeFilters.oeFilterGrid3 > *,
+.oeFilters.oeFilterGrid2 > * {
+    min-width: 0 !important;
+    margin: 0 !important;
+}
+/* labels: never wrap, 24px gap before every filter pair except the first */
+.oeFilters.oeFilterGrid3 .sapMLabel,
+.oeFilters.oeFilterGrid2 .sapMLabel {
+    white-space: nowrap !important;
+}
+.oeFilters.oeFilterGrid3 > :not(:first-child):nth-child(odd),
+.oeFilters.oeFilterGrid2 > :not(:first-child):nth-child(odd) {
+    margin-left: 12px !important;
+}
+/* boxes fill their slot */
+.oeFilters.oeFilterGrid3 .sapMInputBase,
+.oeFilters.oeFilterGrid3 .sapMSlt,
+.oeFilters.oeFilterGrid2 .sapMInputBase {
+    width: 100% !important;
 }
 
 /* Mode dropdown in the navy palette */
@@ -1354,4 +1411,119 @@ body.fullScreenLock {
 /* Grid of month cards (Deals Overview) */
 .compactLayout .sapFGridContainer {
     padding: 0 !important;
+}
+
+/* Deals Overview: keep Material Group / Commodity dropdowns compact
+   (picker id = <MultiComboBox id>-popup) */
+.sapMPopover[id$="--_IDGenMultiComboBox-popup"],
+.sapMPopover[id$="--DlPnl1Cbo011-popup"] {
+    max-width: 20rem !important;
+}
+.sapMPopover[id$="--_IDGenMultiComboBox-popup"] .sapMPopoverCont,
+.sapMPopover[id$="--DlPnl1Cbo011-popup"] .sapMPopoverCont {
+    max-height: 15rem !important;   /* ~6 rows, then scroll */
+}
+
+/* ============================================================
+   SIDE NAVIGATION LAYOUT (left vertical menu — replaces the top tabs)
+   ============================================================ */
+.appPage > section {
+    overflow: hidden !important;
+}
+
+/* Header (48px) on top, menu + content fill the rest of the screen */
+.appBody {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    height: calc(100% - 48px) !important;   /* 48px = .appHeader height */
+    width: 100% !important;
+}
+
+.sideNavToggle {
+    margin-right: 8px !important;
+}
+
+/* ─── Sidebar: standard SAP colours; only sizing is set here ─── */
+.brandSideNav.sapTntSideNavigation {
+    flex: 0 0 auto !important;
+    height: 100% !important;
+    /* Keep the menu above the content area, so the item labels UI5 pops out
+       on hover (collapsed mode) show on top of the page, not behind it */
+    position: relative !important;
+    z-index: 20 !important;
+}
+
+/* ─── Right-hand content area ─── */
+.appContent {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;      /* wide tables scroll inside their card instead of stretching the page */
+    height: 100% !important;
+    background: #eef1f6 !important;
+}
+/* One scroll area per screen, same 20px gap the old tab body had */
+.appContent .appScreen {
+    padding: 20px !important;
+    box-sizing: border-box !important;
+}
+
+/* ============================================================
+   TABLE HEADER FIX
+   A sticky header sticks to the nearest scrolling box. Only keep
+   it sticky when the table sits in its OWN scroll box (e.g. the
+   280px Deal Details / Nominations / Tickets boxes). Tables without
+   one get a normal header that scrolls away with the page, instead
+   of staying parked at the top while rows scroll behind it.
+   ============================================================ */
+.appContent .appScreen .sapMListTblHeaderCell,
+.appContent .appScreen .sapMListTblHeader,
+.appContent .appScreen .sapMListTblSelCol {
+    position: static !important;
+    top: auto !important;
+}
+.appContent .appScreen .sapMScrollCont .sapMListTblHeaderCell,
+.appContent .appScreen .sapMScrollCont .sapMListTblSelCol {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 3 !important;
+}
+
+/* ============================================================
+   SMARTTABLE TOOLBAR STAYS IN PLACE WHILE SCROLLING
+   Every SmartTable sits in a scroll box. Its toolbar (heading, count,
+   Standard, Copy, Settings, Export, Full screen) is pinned to the
+   top-left of that box and is exactly as wide as the visible area,
+   so it does not move when scrolling down or sideways.
+   Column headers are pinned right under it; the controller sets
+   --smtBarH to the toolbar's real height (_pinSmartTableToolbar).
+   ============================================================ */
+.sapMScrollCont:has(.sapUiCompSmartTable) {
+    container-type: inline-size;
+}
+/* The SmartTable box is as wide as its table (at least the visible width), so the
+   pinned toolbar has room to stay on the left while scrolling sideways */
+.sapMScrollCont .sapUiCompSmartTable {
+    width: max-content !important;
+    min-width: 100% !important;
+}
+.sapMScrollCont .sapUiCompSmartTable > .sapMTB,
+.sapMScrollCont .sapUiCompSmartTable > .sapMFlexItem:has(> .sapMTB) {
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    z-index: 6 !important;
+    width: 100cqw !important;
+    max-width: 100cqw !important;
+    box-sizing: border-box !important;
+    align-self: flex-start !important;
+    background: var(--sapGroup_ContentBackground, #ffffff) !important;
+}
+.sapMScrollCont .sapUiCompSmartTable > .sapMFlexItem:has(> .sapMTB) > .sapMTB {
+    width: 100% !important;
+}
+.appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeader > th,
+.appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeaderCell {
+    position: sticky !important;
+    top: var(--smtBarH, 2.75rem) !important;
+    z-index: 4 !important;
 }

@@ -32,7 +32,8 @@ sap.ui.define([], function () {
             
             var oCurr = oToolbar ? oToolbar.getParent() : null;
             while (oCurr && typeof oCurr.getParent === "function") {
-                if (!oSection && (oCurr.isA("sap.m.VBox") || oCurr.hasStyleClass("splitterSection") || oCurr.isA("sap.m.Panel"))) {
+                // a SmartTable is itself a VBox: skip it and use the section around it
+                if (!oSection && !oCurr.isA("sap.ui.comp.smarttable.SmartTable") && (oCurr.isA("sap.m.VBox") || oCurr.hasStyleClass("splitterSection") || oCurr.isA("sap.m.Panel"))) {
                     oSection = oCurr;
                 }
                 if (oCurr.isA("sap.m.Panel")) {

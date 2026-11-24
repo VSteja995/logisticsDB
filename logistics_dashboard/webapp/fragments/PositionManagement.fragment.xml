@@ -2,7 +2,8 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     xmlns:layout="sap.ui.layout"
-    xmlns:table="sap.ui.table">
+    xmlns:table="sap.ui.table"
+    xmlns:smartTable="sap.ui.comp.smarttable">
 
     <!-- ═══════════════════════════════════════════════════════
          PANEL 1 : Filters + KPI Summary Cards
@@ -11,21 +12,36 @@
     
 
 
-    <Panel id="sumPanel" class="sapUiTinyMargin" headerText="Planning Summary" expandable="true" expanded="true" >
+    <Panel id="sumPanel" class="sapUiTinyMargin" expandable="true" expanded="true" >
+        <!-- Heading + Reset Filters / Hide Filters at the top right -->
+        <headerToolbar>
+            <OverflowToolbar id="sumFltBar">
+                <Title id="sumTitle" text="Planning Summary"/>
+                <ToolbarSpacer id="sumFltSpc"/>
+                <Button id="sumFltReset" icon="sap-icon://reset" type="Transparent"
+                    tooltip="Reset all filters to their defaults" press=".onResetPosFilters"/>
+                <Button id="sumFltToggle" type="Transparent" press=".onToggleFilters"
+                    tooltip="{= ${view>/hidePosFilters} ? 'Show Filters' : 'Hide Filters' }"
+                    icon="{= ${view>/hidePosFilters} ? 'sap-icon://show' : 'sap-icon://hide' }">
+                    <customData><core:CustomData key="flag" value="hidePosFilters"/></customData>
+                </Button>
+            </OverflowToolbar>
+        </headerToolbar>
 
         <!-- Filter Row -->
-        <HBox id="fBox" alignItems="Center" justifyContent="SpaceBetween"
+        <HBox id="fBox" alignItems="Center" justifyContent="SpaceBetween" visible="{= !${view>/hidePosFilters} }"
               class="filterContainer sapUiSmallMargin">
            
-            <Label id="dtLbl" text="DateRange :"/>
-            <DateRangeSelection id="dateDrs" placeholder="MM/DD/YYYY - MM/DD/YYYY" change=".onPosDateRangeChange"/>
+            <Label id="dtLbl" text="From Date :"/>
+            <DatePicker id="posFromDp" displayFormat="MM/dd/yyyy" placeholder="MM/DD/YYYY" width="8rem" change=".onPosDateRangeChange"/>
+            <Label id="dtToLbl" text="To Date :"/>
+            <DatePicker id="posToDp" displayFormat="MM/dd/yyyy" placeholder="MM/DD/YYYY" width="8rem" change=".onPosDateRangeChange"/>
             <Label id="modeLbl" text="Mode :"/>
-            <Select id="modeSeg" selectedKey="Truck" change=".onPosModeChange" width="8rem">
-                <items>
-                    <core:ListItem id="allPosSeg" key="All" text="All" icon="sap-icon://multiselect-all"/>
-                    <core:ListItem id="truckPosSeg" key="Truck" text="Truck" icon="sap-icon://shipping-status"/>
-                    <core:ListItem id="trainPosSeg" key="Train" text="Rail" icon="sap-icon://cargo-train"/>
-                </items>
+            <Select id="modeSeg" selectedKey="01" change=".onPosModeChange" width="8rem" class="oeModeSelect"
+                items="{ModeData>/PosModes}">
+                <!-- Mode of Transport from the backend (All first): /ModeOfTransport(p_FromDate,p_ToDate)/Set -->
+                <core:ListItem id="truckPosSeg" key="{ModeData>ModeOfTransport}" text="{ModeData>ModeOfTransportDesc}"
+                    icon="{= ${ModeData>ModeOfTransport} === '02' ? 'sap-icon://cargo-train' : (${ModeData>ModeOfTransport} === 'All' ? 'sap-icon://multiselect-all' : 'sap-icon://shipping-status') }"/>
             </Select>
             <Label id="commLbl" text="Commodity :"/>
             <MultiComboBox id="commBox" placeholder="Select Material" width="100%" selectionChange=".onPosCommoditySelectionFinish" selectionFinish=".onPosCommoditySelectionFinish" items="{UniqDealCmdtyData>/UniqDealCmdtySet}">
@@ -98,68 +114,85 @@
                 <layoutData>
                     <layout:SplitterLayoutData id="entLay" size="50%"/>
                 </layoutData>
-                <Toolbar id="entBar" class="splitterSectionHeader">
-                    <Title id="entTitle" text="Supply" level="H4"/>
+                
+               <ScrollContainer id="entScroll" horizontal="true" vertical="true" width="100%" height="100%">
+                    
+                    <smartTable:SmartTable id="entSmt"
+        entitySet="EntDetailsSet"
+        tableType="ResponsiveTable"
+        header="Supply"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.entSmtTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
+            <Toolbar id="entBar" class="splitterSectionHeader">
                     <ToolbarSpacer id="entSpc" ></ToolbarSpacer>
                  <Button id="entFullBtnI12" press="onFullScreenToggle" icon="sap-icon://full-screen" type="Transparent"/>
                 </Toolbar>
-               <ScrollContainer id="entScroll" horizontal="true" vertical="true" width="100%" height="100%">
-                    
-                    <Table id="entTbl" fixedLayout="false" items="{EntDetailData>/EntDetailSet}" mode="MultiSelect" selectionChange="onSelectionChangeENT" >
+        </smartTable:customToolbar>
+<Table id="entTbl" fixedLayout="false" mode="MultiSelect" selectionChange="onSelectionChangeENT" growing="true" growingThreshold="100" sticky="ColumnHeaders,HeaderToolbar">
                         <columns>
-                            <Column id="_IDGenColumn1"><header><Text id="_IDGenText" text="Deal ID"/></header></Column>
-                            <Column id="_IDGenColumn2"><header><Text id="_IDGenText1" text="Commodity"/></header></Column>
-                            <Column id="_IDGenColumn3"><header><Text id="_IDGenText2" text="Purchase Document"/></header></Column>
-                            <Column id="_IDGenColumn4"><header><Text id="_IDGenText3" text="Purchase Item"/></header></Column>
-                            <Column id="_IDGenColumn5"><header><Text id="_IDGenText4" text="Purchase Quantity"/></header></Column>
-                            <Column id="_IDGenColumn6"><header><Text id="_IDGenText5" text="MatchQunatity"/></header></Column>
-                            <Column id="_IDGenColumn7"><header><Text id="_IDGenText6" text="Delivery Date"/></header></Column>
-                            <Column id="_IDGenColumn8"><header><Text id="_IDGenText7" text="Delivery Month"/></header></Column>
-                            <Column id="_IDGenColumn9"><header><Text id="_IDGenText8" text="Transaction Type"/></header></Column>
-                            <Column id="_IDGenColumn10"><header><Text id="_IDGenText9" text="Week Id"/></header></Column>
-                            <Column id="_IDGenColumn11"><header><Text id="_IDGenText10" text="Supplier"/></header></Column>
-                            <Column id="_IDGenColumn12"><header><Text id="_IDGenText11" text="Supplier Id"/></header></Column>
-                            <Column id="_IDGenColumn13"><header><Text id="_IDGenText12" text="Origin ID"/></header></Column>
-                            <Column id="_IDGenColumn14"><header><Text id="_IDGenText13" text="Origin "/></header></Column>
-                            <Column id="_IDGenColumn15"><header><Text id="_IDGenText14" text="Destination ID"/></header></Column>
-                            <Column id="_IDGenColumn16"><header><Text id="_IDGenText15" text="Destination "/></header></Column>
-                            <Column id="_IDGenColumn17"><header><Text id="_IDGenText18" text="MOT"/></header></Column>
-                            <Column id="_IDGenColumn18"><header><Text id="_IDGenText19" text="Mode of transportation"/></header></Column>
-                            <Column id="_IDGenColumn19"><header><Text id="_IDGenText20" text="Inco Terms"/></header></Column>
+                            <Column id="_IDGenColumn1"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DealNumber", "leadingProperty": "DealNumber", "sortProperty": "DealNumber", "filterProperty": "DealNumber", "columnIndex": 0}'/></customData><header><Text id="_IDGenText" text="Deal ID"/></header></Column>
+                            <Column id="_IDGenColumn2"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Commodity", "leadingProperty": "Commodity", "sortProperty": "Commodity", "filterProperty": "Commodity", "columnIndex": 1}'/></customData><header><Text id="_IDGenText1" text="Commodity"/></header></Column>
+                            <Column id="_IDGenColumn3"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DocumentNumber", "leadingProperty": "DocumentNumber", "sortProperty": "DocumentNumber", "filterProperty": "DocumentNumber", "columnIndex": 2}'/></customData><header><Text id="_IDGenText2" text="Purchase Document"/></header></Column>
+                            <Column id="_IDGenColumn4"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DocumentItem", "leadingProperty": "DocumentItem", "sortProperty": "DocumentItem", "filterProperty": "DocumentItem", "columnIndex": 3}'/></customData><header><Text id="_IDGenText3" text="Purchase Item"/></header></Column>
+                            <Column id="_IDGenColumn5"><customData><core:CustomData key="p13nData" value='\{"columnKey": "PurchaseQuantity", "leadingProperty": "PurchaseQuantity", "sortProperty": "PurchaseQuantity", "filterProperty": "PurchaseQuantity", "columnIndex": 4}'/></customData><header><Text id="_IDGenText4" text="Purchase Quantity"/></header></Column>
+                            <Column id="_IDGenColumn6"><customData><core:CustomData key="p13nData" value='\{"columnKey": "MatchQuantity", "leadingProperty": "MatchQuantity", "sortProperty": "MatchQuantity", "filterProperty": "MatchQuantity", "columnIndex": 5}'/></customData><header><Text id="_IDGenText5" text="MatchQunatity"/></header></Column>
+                            <Column id="_IDGenColumn7"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DeliveryDate", "leadingProperty": "DeliveryDate", "sortProperty": "DeliveryDate", "filterProperty": "DeliveryDate", "columnIndex": 6}'/></customData><header><Text id="_IDGenText6" text="Delivery Date"/></header></Column>
+                            <Column id="_IDGenColumn8"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleMonth", "leadingProperty": "ScheduleMonth", "sortProperty": "ScheduleMonth", "filterProperty": "ScheduleMonth", "columnIndex": 7}'/></customData><header><Text id="_IDGenText7" text="Delivery Month"/></header></Column>
+                            <Column id="_IDGenColumn9"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TransactionType", "leadingProperty": "TransactionType", "sortProperty": "TransactionType", "filterProperty": "TransactionType", "columnIndex": 8}'/></customData><header><Text id="_IDGenText8" text="Transaction Type"/></header></Column>
+                            <Column id="_IDGenColumn10"><customData><core:CustomData key="p13nData" value='\{"columnKey": "WeekID", "leadingProperty": "WeekID", "sortProperty": "WeekID", "filterProperty": "WeekID", "columnIndex": 9}'/></customData><header><Text id="_IDGenText9" text="Week Id"/></header></Column>
+                            <Column id="_IDGenColumn11"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Supplier", "leadingProperty": "Supplier", "sortProperty": "Supplier", "filterProperty": "Supplier", "columnIndex": 10}'/></customData><header><Text id="_IDGenText10" text="Supplier"/></header></Column>
+                            <Column id="_IDGenColumn12"><customData><core:CustomData key="p13nData" value='\{"columnKey": "SupplierID", "leadingProperty": "SupplierID", "sortProperty": "SupplierID", "filterProperty": "SupplierID", "columnIndex": 11}'/></customData><header><Text id="_IDGenText11" text="Supplier Id"/></header></Column>
+                            <Column id="_IDGenColumn13"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Origin", "leadingProperty": "Origin", "sortProperty": "Origin", "filterProperty": "Origin", "columnIndex": 12}'/></customData><header><Text id="_IDGenText12" text="Origin ID"/></header></Column>
+                            <Column id="_IDGenColumn14"><customData><core:CustomData key="p13nData" value='\{"columnKey": "OriginName", "leadingProperty": "OriginName", "sortProperty": "OriginName", "filterProperty": "OriginName", "columnIndex": 13}'/></customData><header><Text id="_IDGenText13" text="Origin "/></header></Column>
+                            <Column id="_IDGenColumn15"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Destination", "leadingProperty": "Destination", "sortProperty": "Destination", "filterProperty": "Destination", "columnIndex": 14}'/></customData><header><Text id="_IDGenText14" text="Destination ID"/></header></Column>
+                            <Column id="_IDGenColumn16"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DestinationName", "leadingProperty": "DestinationName", "sortProperty": "DestinationName", "filterProperty": "DestinationName", "columnIndex": 15}'/></customData><header><Text id="_IDGenText15" text="Destination "/></header></Column>
+                            <Column id="_IDGenColumn17"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransport", "leadingProperty": "ModeOfTransport", "sortProperty": "ModeOfTransport", "filterProperty": "ModeOfTransport", "columnIndex": 16}'/></customData><header><Text id="_IDGenText18" text="MOT"/></header></Column>
+                            <Column id="_IDGenColumn18"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransportText", "leadingProperty": "ModeOfTransportText", "sortProperty": "ModeOfTransportText", "filterProperty": "ModeOfTransportText", "columnIndex": 17}'/></customData><header><Text id="_IDGenText19" text="Mode of transportation"/></header></Column>
+                            <Column id="_IDGenColumn19"><customData><core:CustomData key="p13nData" value='\{"columnKey": "IncoTerms", "leadingProperty": "IncoTerms", "sortProperty": "IncoTerms", "filterProperty": "IncoTerms", "columnIndex": 18}'/></customData><header><Text id="_IDGenText20" text="Inco Terms"/></header></Column>
                         </columns>
                         <items>
                             <ColumnListItem id="123a" >
                                 <cells>
-                                    <Text id="_IDGenText111" text="{EntDetailData>DealNumber}"></Text>
-                                    <Text id="_IDGenText112" text="{EntDetailData>Commodity}"></Text>
-                                    <Text id="_IDGenText113" text="{EntDetailData>DocumentNumber}"></Text>
-                                    <Text id="_IDGenText114" text="{EntDetailData>DocumentItem}"></Text>
-                                    <Text id="_IDGenText115" text="{EntDetailData>PurchaseQuantity}"></Text>
-                                    <Text id="_IDGenText116" text="{EntDetailData>MatchQuantity}"></Text>
+                                    <Text id="_IDGenText111" text="{DealNumber}"></Text>
+                                    <Text id="_IDGenText112" text="{Commodity}"></Text>
+                                    <Text id="_IDGenText113" text="{DocumentNumber}"></Text>
+                                    <Text id="_IDGenText114" text="{DocumentItem}"></Text>
+                                    <Text id="_IDGenText115" text="{PurchaseQuantity}"></Text>
+                                    <Text id="_IDGenText116" text="{MatchQuantity}"></Text>
                                     <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText117" text="{
-                                    path: 'EntDetailData>DeliveryDate',
+                                    path: 'DeliveryDate',
                                     type: 'DateType',
                                     formatOptions: {
-                                          pattern: 'yyyy/MMM/dd'     
+                                          pattern: 'yyyy/MM/dd'     
                                     }
                                     }" ></Text>
-                                    <Text id="_IDGenText118" text="{EntDetailData>ScheduleMonth}"></Text>
-                                    <Text id="_IDGenText119" text="{EntDetailData>TransactionType}"></Text>
-                                    <Text id="_IDGenText120" text="{EntDetailData>WeekID}"></Text>
-                                    <Text id="_IDGenText121" text="{EntDetailData>Supplier}"></Text>
-                                    <Text id="_IDGenText122" text="{EntDetailData>SupplierID}"></Text>
-                                    <Text id="_IDGenText123" text="{EntDetailData>Origin}"></Text>
-                                    <Text id="_IDGenText124" text="{EntDetailData>OriginName}"></Text>
-                                    <Text id="_IDGenText125" text="{EntDetailData>Destination}"></Text>
-                                    <Text id="_IDGenText126" text="{EntDetailData>DestinationName}"></Text>
-                                    <Text id="_IDGenText129" text="{EntDetailData>ModeOfTransport}"></Text>
-                                    <Text id="_IDGenText130" text="{EntDetailData>ModeOfTransportText}"></Text>
-                                    <Text id="_IDGenText131" text="{EntDetailData>IncoTerms}"></Text>
+                                    <Text id="_IDGenText118" text="{ScheduleMonth}"></Text>
+                                    <Text id="_IDGenText119" text="{TransactionType}"></Text>
+                                    <Text id="_IDGenText120" text="{WeekID}"></Text>
+                                    <Text id="_IDGenText121" text="{Supplier}"></Text>
+                                    <Text id="_IDGenText122" text="{SupplierID}"></Text>
+                                    <Text id="_IDGenText123" text="{Origin}"></Text>
+                                    <Text id="_IDGenText124" text="{OriginName}"></Text>
+                                    <Text id="_IDGenText125" text="{Destination}"></Text>
+                                    <Text id="_IDGenText126" text="{DestinationName}"></Text>
+                                    <Text id="_IDGenText129" text="{ModeOfTransport}"></Text>
+                                    <Text id="_IDGenText130" text="{ModeOfTransportText}"></Text>
+                                    <Text id="_IDGenText131" text="{IncoTerms}"></Text>
                                 </cells>
                             </ColumnListItem>
                         </items>
 
                     </Table>
+    </smartTable:SmartTable>
                    
                      </ScrollContainer>
                 
@@ -170,67 +203,84 @@
                 <layoutData>
                     <layout:SplitterLayoutData id="oblLay" size="50%"/>
                 </layoutData>
-                <Toolbar id="oblBar" class="splitterSectionHeader">
-                    <Title id="oblTitle" text="Demand" level="H4"/>
+                
+                <ScrollContainer id="oblScroll" horizontal="true" vertical="true" width="100%" height="100%" >    
+                        <smartTable:SmartTable id="oblSmt"
+        entitySet="OblDetailsSet"
+        tableType="ResponsiveTable"
+        header="Demand"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.oblSmtTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
+            <Toolbar id="oblBar" class="splitterSectionHeader">
                     <ToolbarSpacer id="oblSpc" ></ToolbarSpacer>
                      <Button id="entFullBtnI34" press="onFullScreenToggle" icon="sap-icon://full-screen" type="Transparent"/>
                 </Toolbar>
-                <ScrollContainer id="oblScroll" horizontal="true" vertical="true" width="100%" height="100%" >    
-                        <Table id="oblTbl" fixedLayout="false" items="{OblDetailData>/OblDetailSet}" mode="MultiSelect" selectionChange="onSelectionChangeOBL" >
+        </smartTable:customToolbar>
+<Table id="oblTbl" fixedLayout="false" mode="MultiSelect" selectionChange="onSelectionChangeOBL" growing="true" growingThreshold="100" sticky="ColumnHeaders,HeaderToolbar">
                         <columns>
-                            <Column id="_IDGenColumn22"><header><Text id="_IDGenText21" text="Deal ID"/></header></Column>
-                            <Column id="_IDGenColumn23"><header><Text id="_IDGenText22" text="Commodity"/></header></Column>
-                            <Column id="_IDGenColumn24"><header><Text id="_IDGenText23" text="Sales Document"/></header></Column>
-                            <Column id="_IDGenColumn25"><header><Text id="_IDGenText24" text="Sales Item"/></header></Column>
-                            <Column id="_IDGenColumn26"><header><Text id="_IDGenText25" text="Sales Quantity"/></header></Column>
-                            <Column id="_IDGenColumn27"><header><Text id="_IDGenText26" text="Match Qunatity"/></header></Column>
-                            <Column id="_IDGenColumn28"><header><Text id="_IDGenText27" text="Due Date"/></header></Column>
-                            <Column id="_IDGenColumn29"><header><Text id="_IDGenText28" text="Due month"/></header></Column>
-                            <Column id="_IDGenColumn30"><header><Text id="_IDGenText29" text="Transaction Type"/></header></Column>
-                            <Column id="_IDGenColumn31"><header><Text id="_IDGenText30" text="Week ID"/></header></Column>
-                            <Column id="_IDGenColumn32"><header><Text id="_IDGenText31" text="Customer "/></header></Column>
-                            <Column id="_IDGenColumn33"><header><Text id="_IDGenText32" text="Customer Id"/></header></Column>
-                            <Column id="_IDGenColumn34"><header><Text id="_IDGenText33" text="Origin ID"/></header></Column>
-                            <Column id="_IDGenColumn35"><header><Text id="_IDGenText34" text="Origin"/></header></Column>
-                            <Column id="_IDGenColumn36"><header><Text id="_IDGenText35" text="Destination ID"/></header></Column>
-                            <Column id="_IDGenColumn37"><header><Text id="_IDGenText36" text="Destination"/></header></Column>
-                            <Column id="_IDGenColumn40"><header><Text id="_IDGenText39" text="MOT"/></header></Column>
-                            <Column id="_IDGenColumn41"><header><Text id="_IDGenText40" text="Mode of transportation"/></header></Column>
-                            <Column id="_IDGenColumn42"><header><Text id="_IDGenText41" text="Inco Terms"/></header></Column>
+                            <Column id="_IDGenColumn22"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DealNumber", "leadingProperty": "DealNumber", "sortProperty": "DealNumber", "filterProperty": "DealNumber", "columnIndex": 0}'/></customData><header><Text id="_IDGenText21" text="Deal ID"/></header></Column>
+                            <Column id="_IDGenColumn23"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Commodity", "leadingProperty": "Commodity", "sortProperty": "Commodity", "filterProperty": "Commodity", "columnIndex": 1}'/></customData><header><Text id="_IDGenText22" text="Commodity"/></header></Column>
+                            <Column id="_IDGenColumn24"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DocumentNumber", "leadingProperty": "DocumentNumber", "sortProperty": "DocumentNumber", "filterProperty": "DocumentNumber", "columnIndex": 2}'/></customData><header><Text id="_IDGenText23" text="Sales Document"/></header></Column>
+                            <Column id="_IDGenColumn25"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DocumentItem", "leadingProperty": "DocumentItem", "sortProperty": "DocumentItem", "filterProperty": "DocumentItem", "columnIndex": 3}'/></customData><header><Text id="_IDGenText24" text="Sales Item"/></header></Column>
+                            <Column id="_IDGenColumn26"><customData><core:CustomData key="p13nData" value='\{"columnKey": "SalesQuantity", "leadingProperty": "SalesQuantity", "sortProperty": "SalesQuantity", "filterProperty": "SalesQuantity", "columnIndex": 4}'/></customData><header><Text id="_IDGenText25" text="Sales Quantity"/></header></Column>
+                            <Column id="_IDGenColumn27"><customData><core:CustomData key="p13nData" value='\{"columnKey": "MatchQuantity", "leadingProperty": "MatchQuantity", "sortProperty": "MatchQuantity", "filterProperty": "MatchQuantity", "columnIndex": 5}'/></customData><header><Text id="_IDGenText26" text="Match Qunatity"/></header></Column>
+                            <Column id="_IDGenColumn28"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DueDate", "leadingProperty": "DueDate", "sortProperty": "DueDate", "filterProperty": "DueDate", "columnIndex": 6}'/></customData><header><Text id="_IDGenText27" text="Due Date"/></header></Column>
+                            <Column id="_IDGenColumn29"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleMonth", "leadingProperty": "ScheduleMonth", "sortProperty": "ScheduleMonth", "filterProperty": "ScheduleMonth", "columnIndex": 7}'/></customData><header><Text id="_IDGenText28" text="Due month"/></header></Column>
+                            <Column id="_IDGenColumn30"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TransactionType", "leadingProperty": "TransactionType", "sortProperty": "TransactionType", "filterProperty": "TransactionType", "columnIndex": 8}'/></customData><header><Text id="_IDGenText29" text="Transaction Type"/></header></Column>
+                            <Column id="_IDGenColumn31"><customData><core:CustomData key="p13nData" value='\{"columnKey": "WeekID", "leadingProperty": "WeekID", "sortProperty": "WeekID", "filterProperty": "WeekID", "columnIndex": 9}'/></customData><header><Text id="_IDGenText30" text="Week ID"/></header></Column>
+                            <Column id="_IDGenColumn32"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Customer", "leadingProperty": "Customer", "sortProperty": "Customer", "filterProperty": "Customer", "columnIndex": 10}'/></customData><header><Text id="_IDGenText31" text="Customer "/></header></Column>
+                            <Column id="_IDGenColumn33"><customData><core:CustomData key="p13nData" value='\{"columnKey": "CustomerID", "leadingProperty": "CustomerID", "sortProperty": "CustomerID", "filterProperty": "CustomerID", "columnIndex": 11}'/></customData><header><Text id="_IDGenText32" text="Customer Id"/></header></Column>
+                            <Column id="_IDGenColumn34"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Origin", "leadingProperty": "Origin", "sortProperty": "Origin", "filterProperty": "Origin", "columnIndex": 12}'/></customData><header><Text id="_IDGenText33" text="Origin ID"/></header></Column>
+                            <Column id="_IDGenColumn35"><customData><core:CustomData key="p13nData" value='\{"columnKey": "OriginName", "leadingProperty": "OriginName", "sortProperty": "OriginName", "filterProperty": "OriginName", "columnIndex": 13}'/></customData><header><Text id="_IDGenText34" text="Origin"/></header></Column>
+                            <Column id="_IDGenColumn36"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Destination", "leadingProperty": "Destination", "sortProperty": "Destination", "filterProperty": "Destination", "columnIndex": 14}'/></customData><header><Text id="_IDGenText35" text="Destination ID"/></header></Column>
+                            <Column id="_IDGenColumn37"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DestinationName", "leadingProperty": "DestinationName", "sortProperty": "DestinationName", "filterProperty": "DestinationName", "columnIndex": 15}'/></customData><header><Text id="_IDGenText36" text="Destination"/></header></Column>
+                            <Column id="_IDGenColumn40"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransport", "leadingProperty": "ModeOfTransport", "sortProperty": "ModeOfTransport", "filterProperty": "ModeOfTransport", "columnIndex": 16}'/></customData><header><Text id="_IDGenText39" text="MOT"/></header></Column>
+                            <Column id="_IDGenColumn41"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransportText", "leadingProperty": "ModeOfTransportText", "sortProperty": "ModeOfTransportText", "filterProperty": "ModeOfTransportText", "columnIndex": 17}'/></customData><header><Text id="_IDGenText40" text="Mode of transportation"/></header></Column>
+                            <Column id="_IDGenColumn42"><customData><core:CustomData key="p13nData" value='\{"columnKey": "IncoTerms", "leadingProperty": "IncoTerms", "sortProperty": "IncoTerms", "filterProperty": "IncoTerms", "columnIndex": 18}'/></customData><header><Text id="_IDGenText41" text="Inco Terms"/></header></Column>
                         </columns>
                         <items>
                             <ColumnListItem id="123b" >
                                 <cells>
-                                     <Text id="_IDGenText133" text="{OblDetailData>DealNumber}"></Text>
-                                     <Text id="_IDGenText134" text="{OblDetailData>Commodity}"></Text>
-                                     <Text id="_IDGenText135" text="{OblDetailData>DocumentNumber}"></Text>
-                                     <Text id="_IDGenText136" text="{OblDetailData>DocumentItem}"></Text>
-                                     <Text id="_IDGenText137" text="{OblDetailData>SalesQuantity}"></Text>
-                                     <Text id="_IDGenText138" text="{OblDetailData>MatchQuantity}"></Text>
+                                     <Text id="_IDGenText133" text="{DealNumber}"></Text>
+                                     <Text id="_IDGenText134" text="{Commodity}"></Text>
+                                     <Text id="_IDGenText135" text="{DocumentNumber}"></Text>
+                                     <Text id="_IDGenText136" text="{DocumentItem}"></Text>
+                                     <Text id="_IDGenText137" text="{SalesQuantity}"></Text>
+                                     <Text id="_IDGenText138" text="{MatchQuantity}"></Text>
                                      <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText139" text="{
-                                     path :'OblDetailData>DueDate',
+                                     path :'DueDate',
                                      type :'DateType',
                                      formatOptions :{
-                                          pattern :'yyyy/MMM/dd'
+                                          pattern :'yyyy/MM/dd'
                                      }
                                      }"></Text>
-                                     <Text id="_IDGenText140" text="{OblDetailData>ScheduleMonth}"></Text>
-                                     <Text id="_IDGenText141" text="{OblDetailData>TransactionType}"></Text>
-                                     <Text id="_IDGenText141E" text="{OblDetailData>WeekID}"></Text>
-                                     <Text id="_IDGenText141F" text="{OblDetailData>Customer}"></Text>
-                                     <Text id="_IDGenText141G" text="{OblDetailData>CustomerID}"></Text>
-                                     <Text id="_IDGenText142" text="{OblDetailData>Origin}"></Text>
-                                     <Text id="_IDGenText143"  text="{OblDetailData>OriginName}"/>  
-                                     <Text id="_IDGenText144"  text="{OblDetailData>Destination}"/>  
-                                     <Text id="_IDGenText145"  text="{OblDetailData>DestinationName}"/>  
-                                     <Text id="_IDGenText146"  text="{OblDetailData>ModeOfTransport}"/>  
-                                     <Text id="_IDGenText147"  text="{OblDetailData>ModeOfTransportText}"/>  
-                                     <Text id="_IDGenText148"  text="{OblDetailData>IncoTerms}"/>  
+                                     <Text id="_IDGenText140" text="{ScheduleMonth}"></Text>
+                                     <Text id="_IDGenText141" text="{TransactionType}"></Text>
+                                     <Text id="_IDGenText141E" text="{WeekID}"></Text>
+                                     <Text id="_IDGenText141F" text="{Customer}"></Text>
+                                     <Text id="_IDGenText141G" text="{CustomerID}"></Text>
+                                     <Text id="_IDGenText142" text="{Origin}"></Text>
+                                     <Text id="_IDGenText143"  text="{OriginName}"/>  
+                                     <Text id="_IDGenText144"  text="{Destination}"/>  
+                                     <Text id="_IDGenText145"  text="{DestinationName}"/>  
+                                     <Text id="_IDGenText146"  text="{ModeOfTransport}"/>  
+                                     <Text id="_IDGenText147"  text="{ModeOfTransportText}"/>  
+                                     <Text id="_IDGenText148"  text="{IncoTerms}"/>  
                                         
                                 </cells>
                             </ColumnListItem>
                         </items>
-                    </Table> 
+                    </Table>
+    </smartTable:SmartTable> 
                 </ScrollContainer>
             </VBox>
         </layout:Splitter>
@@ -242,8 +292,24 @@
                 <layoutData>
                     <layout:SplitterLayoutData id="invLay" size="50%"/>
                 </layoutData>
-                <Toolbar id="invBar" class="splitterSectionHeader">
-                    <Title id="invTitle" text="Inventory" level="H4"/>
+                
+                <ScrollContainer id="invScroll" horizontal="true" vertical="true" width="100%" height="100%" >
+                    <smartTable:SmartTable id="invSmt"
+        entitySet="InvDetails"
+        tableType="ResponsiveTable"
+        header="Inventory"
+        showRowCount="true"
+        enableAutoBinding="true"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.invSmtTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
+            <Toolbar id="invBar" class="splitterSectionHeader">
                     <ToolbarSpacer id="invSpc" ></ToolbarSpacer>
                     <!-- <MenuButton id="_IDGenMenuButton3" icon="sap-icon://excel-attachment" type="Transparent">
                         <menu>
@@ -256,22 +322,22 @@
                     <Button id="entFullBtnI" press="onFullScreenToggle" icon="sap-icon://full-screen" type="Transparent"/>
                     
                 </Toolbar>
-                <ScrollContainer id="invScroll" horizontal="true" vertical="true" width="100%" height="100%" >
-                    <Table id="invTbl"  mode="MultiSelect" fixedLayout="false" items="{/InvDetails}">
+        </smartTable:customToolbar>
+<Table id="invTbl"  mode="MultiSelect" fixedLayout="false" growing="true" growingThreshold="100" sticky="ColumnHeaders,HeaderToolbar">
                         <columns>
-                            <Column id="_IDGenColumn43"><header><Text id="_IDGenText42" text="Commodity"/></header></Column>
-                            <Column id="_IDGenColumn44"><header><Text id="_IDGenText43" text=" Plant"/></header></Column>
-                            <Column id="_IDGenColumn45"><header><Text id="_IDGenText44" text="Storage location"/></header></Column>
-                            <Column id="_IDGenColumn46"><header><Text id="_IDGenText45" text="Bussiness Location Id"/></header></Column>
-                            <Column id="_IDGenColumn47"><header><Text id="_IDGenText46" text="Location Name"/></header></Column>
-                            <Column id="_IDGenColumn48"><header><Text id="_IDGenText47" text="OnHand Inventory"/></header></Column>
-                            <Column id="_IDGenColumn49"><header><Text id="_IDGenText48" text="Inbound Qunatity"/></header></Column>
-                            <Column id="_IDGenColumn50"><header><Text id="_IDGenText49" text="Outbound Qunatity"/></header></Column>
+                            <Column id="_IDGenColumn43"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Material", "leadingProperty": "Material", "sortProperty": "Material", "filterProperty": "Material", "columnIndex": 0}'/></customData><header><Text id="_IDGenText42" text="Commodity"/></header></Column>
+                            <Column id="_IDGenColumn44"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Plant", "leadingProperty": "Plant", "sortProperty": "Plant", "filterProperty": "Plant", "columnIndex": 1}'/></customData><header><Text id="_IDGenText43" text=" Plant"/></header></Column>
+                            <Column id="_IDGenColumn45"><customData><core:CustomData key="p13nData" value='\{"columnKey": "StorageLocation", "leadingProperty": "StorageLocation", "sortProperty": "StorageLocation", "filterProperty": "StorageLocation", "columnIndex": 2}'/></customData><header><Text id="_IDGenText44" text="Storage location"/></header></Column>
+                            <Column id="_IDGenColumn46"><customData><core:CustomData key="p13nData" value='\{"columnKey": "LocId", "leadingProperty": "LocId", "sortProperty": "LocId", "filterProperty": "LocId", "columnIndex": 3}'/></customData><header><Text id="_IDGenText45" text="Bussiness Location Id"/></header></Column>
+                            <Column id="_IDGenColumn47"><customData><core:CustomData key="p13nData" value='\{"columnKey": "UOM", "leadingProperty": "UOM", "sortProperty": "UOM", "filterProperty": "UOM", "columnIndex": 4}'/></customData><header><Text id="_IDGenText46" text="UOM"/></header></Column>
+                            <Column id="_IDGenColumn48"><customData><core:CustomData key="p13nData" value='\{"columnKey": "OnHandInventory", "leadingProperty": "OnHandInventory", "sortProperty": "OnHandInventory", "filterProperty": "OnHandInventory", "columnIndex": 5}'/></customData><header><Text id="_IDGenText47" text="OnHand Inventory"/></header></Column>
+                            <Column id="_IDGenColumn49"><customData><core:CustomData key="p13nData" value='\{"columnKey": "InboundQuantity", "leadingProperty": "InboundQuantity", "sortProperty": "InboundQuantity", "filterProperty": "InboundQuantity", "columnIndex": 6}'/></customData><header><Text id="_IDGenText48" text="Inbound Qunatity"/></header></Column>
+                            <Column id="_IDGenColumn50"><customData><core:CustomData key="p13nData" value='\{"columnKey": "OutboundQuantity", "leadingProperty": "OutboundQuantity", "sortProperty": "OutboundQuantity", "filterProperty": "OutboundQuantity", "columnIndex": 7}'/></customData><header><Text id="_IDGenText49" text="Outbound Qunatity"/></header></Column>
                         </columns>
                         <items>
                             <ColumnListItem id="123c" >
                                 <cells>
-                                <Text id="INV11" text="{Commodity}"></Text>
+                                <Text id="INV11" text="{Material}"></Text>
                                 <Text id="INV12" text="{Plant}"></Text>
                                 <Text id="INV12E" text="{StorageLocation}"></Text>
                                  <Text id="INV17" text="{LocId}"></Text>                                
@@ -285,6 +351,7 @@
                             </ColumnListItem>
                         </items>
                     </Table>
+    </smartTable:SmartTable>
                 </ScrollContainer>
             </VBox>
 
@@ -294,11 +361,13 @@
                     <layout:SplitterLayoutData id="selLay" size="50%"/>
                 </layoutData>
 <Toolbar id="selBar" class="splitterSectionHeader">
-    <Title id="selTitle" text="Selected Items" level="H4"/>
+    <Title id="selTitle" text="Selected Items" level="H4">
+        <layoutData><ToolbarLayoutData id="selTitleLay" shrinkable="false"/></layoutData>
+    </Title>
     <ToolbarSpacer id="selSpc" />
-    <Button id="crtmthntn" text="Create Match" icon="sap-icon://add" type="Emphasized" press="onCreateMatch"/>
-    <Button id="confirmMatchBtn" text="Confirm Match" icon="sap-icon://accept" type="Accept" press=".onConfirmMatch"/> 
-    <Button id="clearSelBtn" text="Clear All" icon="sap-icon://decline" type="Ghost" press=".onClearAllSelections"/>   
+    <Button id="crtmthntn" icon="sap-icon://add" tooltip="Create Match" type="Emphasized" press="onCreateMatch"/>
+    <Button id="confirmMatchBtn" icon="sap-icon://accept" tooltip="Confirm Match" type="Accept" press=".onConfirmMatch"/> 
+    <Button id="clearSelBtn" icon="sap-icon://decline" tooltip="Clear All" type="Ghost" press=".onClearAllSelections"/>   
     <Button id="selFullBtnSE" press="onFullScreenToggle" icon="sap-icon://full-screen" type="Transparent"/>
 </Toolbar>
                 <ScrollContainer id="selScroll" horizontal="true" vertical="true" width="100%" height="100%">
@@ -501,14 +570,27 @@
     </headerToolbar>
        
         <ScrollContainer id="monthScr"  class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
-        <Table id="monthTbl" fixedLayout="false" items="{PosSmryData>/PosSmrySet}" sticky="ColumnHeaders,HeaderToolbar">
+        <smartTable:SmartTable id="monthSmt"
+        entitySet="PositionsSummarySet"
+        tableType="ResponsiveTable"
+        header="Summary by Month"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.monthSmtTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%"><Table id="monthTbl" fixedLayout="false" sticky="ColumnHeaders,HeaderToolbar" growing="true" growingThreshold="100">
             <columns>
-                <Column id="_IDGenColumn71"><header><Text id="_IDGenText70" text="Month" /></header></Column>
-                <Column id="_IDGenColumn72"><header><Text id="_IDGenText71" text="Entitlements()" /></header></Column> 
-                <Column id="_IDGenColumn73"><header><Text id="_IDGenText72" text="Obligations()" /></header></Column>
-                <Column id="_IDGenColumn74"><header><Text id="_IDGenText73" text="Matched" /></header></Column>
-                <Column id="_IDGenColumn75"><header><Text id="_IDGenText74" text="Net Positions" /></header></Column>
-                <Column id="_IDGenColumn76"><header><Text id="_IDGenText75" text="status " /></header></Column>
+                <Column id="_IDGenColumn71"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ScheduleMonth", "leadingProperty": "ScheduleMonth", "sortProperty": "ScheduleMonth", "filterProperty": "ScheduleMonth", "columnIndex": 0}'/></customData><header><Text id="_IDGenText70" text="Month" /></header></Column>
+                <Column id="_IDGenColumn72"><customData><core:CustomData key="p13nData" value='\{"columnKey": "PurchaseQuantity", "leadingProperty": "PurchaseQuantity", "sortProperty": "PurchaseQuantity", "filterProperty": "PurchaseQuantity", "columnIndex": 1}'/></customData><header><Text id="_IDGenText71" text="Entitlements()" /></header></Column> 
+                <Column id="_IDGenColumn73"><customData><core:CustomData key="p13nData" value='\{"columnKey": "SalesQuantity", "leadingProperty": "SalesQuantity", "sortProperty": "SalesQuantity", "filterProperty": "SalesQuantity", "columnIndex": 2}'/></customData><header><Text id="_IDGenText72" text="Obligations()" /></header></Column>
+                <Column id="_IDGenColumn74"><customData><core:CustomData key="p13nData" value='\{"columnKey": "MatchQuantity", "leadingProperty": "MatchQuantity", "sortProperty": "MatchQuantity", "filterProperty": "MatchQuantity", "columnIndex": 3}'/></customData><header><Text id="_IDGenText73" text="Matched" /></header></Column>
+                <Column id="_IDGenColumn75"><customData><core:CustomData key="p13nData" value='\{"columnKey": "NetPosition", "leadingProperty": "NetPosition", "sortProperty": "NetPosition", "filterProperty": "NetPosition", "columnIndex": 4}'/></customData><header><Text id="_IDGenText74" text="Net Positions" /></header></Column>
+                <Column id="_IDGenColumn76"><customData><core:CustomData key="p13nData" value='\{"columnKey": "NetPosition_1", "leadingProperty": "NetPosition", "sortProperty": "NetPosition", "filterProperty": "NetPosition", "columnIndex": 5}'/></customData><header><Text id="_IDGenText75" text="status " /></header></Column>
             </columns>
          <items>
     <ColumnListItem id="monthRow">
@@ -518,32 +600,32 @@
             <!-- Month -->
             <Text
                 id="monthTxt"
-                text="{PosSmryData>ScheduleMonth}" />
+                text="{ScheduleMonth}" />
 
             <!-- Entitlements -->
             <Text
                 id="monthEntTxt"
-                text="{PosSmryData>PurchaseQuantity}" />
+                text="{PurchaseQuantity}" />
 
             <!-- Obligations -->
             <Text
                 id="monthOblTxt"
-                text="{PosSmryData>SalesQuantity}" />
+                text="{SalesQuantity}" />
 
             <!-- Matched -->
             <Text
                 id="monthMatchTxt"
-                text="{PosSmryData>MatchQuantity}" />
+                text="{MatchQuantity}" />
 
             <!-- Net Position -->
             <Text
                 id="monthNetTxt"
-                text="{PosSmryData>NetPosition}" />
+                text="{NetPosition}" />
 
             <!-- Status -->
             <ObjectStatus
                 id="monthSts"
-                text="{PosSmryData>NetPosition}"
+                text="{NetPosition}"
                 state="Success" />
 
         </cells>
@@ -551,56 +633,73 @@
     </ColumnListItem>
 </items>
         </Table>
+    </smartTable:SmartTable>
         </ScrollContainer>
 </Panel>
 
 <Panel id="matchPanel" class="sapUiTinyMargin planclass" expandable="true" expanded="true">
     <VBox id="matchVbx" class="dealsFlexBody">
-        <OverflowToolbar id="idtbmb">
-            <Title id="tmd2m" text="Matched Positions" />
+        
+
+        <ScrollContainer id="scmd" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
+            <smartTable:SmartTable id="matchSmt"
+        entitySet="MatchConfirm"
+        tableType="ResponsiveTable"
+        header="Matched Positions"
+        showRowCount="true"
+        enableAutoBinding="false"
+        useVariantManagement="true"
+        persistencyKey="genslogiques.logisticsdashboard.matchSmtTable"
+        useTablePersonalisation="true"
+        enableExport="true"
+        showFullScreenButton="false"
+        beforeRebindTable=".onSmartTableBeforeRebind"
+        initialise=".onSmartTableInit"
+        width="100%">
+        <smartTable:customToolbar>
+            <OverflowToolbar id="idtbmb">
             <ToolbarSpacer id="mdspacer" />
             <Button id="nomBtn" text="Create Nominations" icon="sap-icon://add" type="Emphasized" press="onCreateNominationsFromMatches" />
             <Button id="nomdelBtn" text="DeleteSelected" icon="sap-icon://delete" type="Reject"  press="onDeleteSelectedMatches"/>
             <Button id="nomref" text="Refresh" icon="sap-icon://refresh" type="Ghost"   press="onMatchPosRefresh" />
             <Button id="matchFullBtn" icon="{= ${view>/isMatchTableFullScreen} ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen'}" tooltip="{= ${view>/isMatchTableFullScreen} ? 'Exit Full Screen' : 'Full Screen'}" type="Transparent" press=".onMatchTableToggleFullScreen"/>
         </OverflowToolbar>
-
-        <ScrollContainer id="scmd" height="280px" class="dealsTableWrapper" horizontal="true" vertical="true" width="100%">
-            <Table id="matchTbl" fixedLayout="false" sticky="ColumnHeaders,HeaderToolbar" mode="SingleSelectLeft" items="{MatchPosData>/MatchPosSet}" >
+        </smartTable:customToolbar>
+<Table id="matchTbl" fixedLayout="false" sticky="ColumnHeaders,HeaderToolbar" mode="SingleSelectLeft" growing="true" growingThreshold="100">
                 <columns>
-                    <Column id="srcCol"><header><Text id="_IDGenText76" text="Match Source" /></header></Column>
-                    <Column id="matchMonthCol"><header><Text id="_IDGenText77" text="Match Scheduled Month" /></header></Column>
-                    <Column id="weekCol"><header><Text id="_IDGenText78" text="Week ID" /></header></Column>
-                    <Column id="commCol"><header><Text id="_IDGenText79" text="Commodity" /></header></Column>
-                    <Column id="planQtyCol"><header><Text id="_IDGenText80" text="Planned Qty" /></header></Column>
-                    <Column id="purDealCol"><header><Text id="_IDGenText81" text="Purchase Deal" /></header></Column>
-                    <Column id="purDocCol"><header><Text id="_IDGenText82" text="Purchase Doc." /></header></Column>
-                    <Column id="purItemCol"><header><Text id="_IDGenText83" text="Purch. Doc Item" /></header></Column>
-                    <Column id="purQtyCol"><header><Text id="_IDGenText84" text="Purchase Qty" /></header></Column>
-                    <Column id="salesDealCol"><header><Text id="_IDGenText85" text="Sales Deal" /></header></Column>
-                    <Column id="salesDocCol"><header><Text id="_IDGenText86" text="Sales Document" /></header></Column>
-                    <Column id="salesItemCol"><header><Text id="_IDGenText87" text="Sales Document Item" /></header></Column>
-                    <Column id="salesQtyCol"><header><Text id="_IDGenText88" text="Sales Quantity" /></header></Column>
-                    <Column id="plantCol"><header><Text id="_IDGenText89" text="Plant" /></header></Column>
-                    <Column id="storageCol"><header><Text id="_IDGenText90" text="Storage Loc." /></header></Column>
-                    <Column id="onHandCol"><header><Text id="_IDGenText91" text="On-Hand Inv." /></header></Column>
-                    <Column id="supplierCol"><header><Text id="_IDGenText92" text="Supplier" /></header></Column>
-                    <Column id="customerCol"><header><Text id="_IDGenText93" text="Customer" /></header></Column>
-                    <Column id="originCol"><header><Text id="_IDGenText94" text="Origin" /></header></Column>
-                    <Column id="originNameCol"><header><Text id="_IDGenText95" text="Origin Name" /></header></Column>
-                    <Column id="destCol"><header><Text id="_IDGenText96" text="Destination" /></header></Column>
-                    <Column id="destNameCol"><header><Text id="_IDGenText97" text="Dest. Name" /></header></Column>
-                    <Column id="motCol"><header><Text id="_IDGenText98" text="MOT" /></header></Column>
-                    <Column id="modeCol"><header><Text id="_IDGenText99" text="Mode of Trans." /></header></Column>
-                    <Column id="matchStatusCol"><header><Text id="_IDGenText100" text="Match Status" /></header></Column>
-                    <Column id="purSchedDateCol"><header><Text id="_IDGenText101" text="Purch. Sched. Date" /></header></Column>
-                    <Column id="purIncotermsCol"><header><Text id="_IDGenText102" text="P IncoTerms" /></header></Column>
-                    <Column id="purTxCol"><header><Text id="_IDGenText103" text="Purch. Trans. Type" /></header></Column>
-                    <Column id="salesSchedDateCol"><header><Text id="_IDGenText104" text="Sales Sched. Date" /></header></Column>
-                    <Column id="salesIncotermsCol"><header><Text id="_IDGenText105" text="S IncoTerms" /></header></Column>
-                    <Column id="salesTxCol"><header><Text id="_IDGenText106" text="Sales transation type" /></header></Column>
-                    <Column id="createdAtCol"><header><Text id="_IDGenText107" text="Created At" /></header></Column>
-                    <Column id="createdByCol"><header><Text id="_IDGenText108" text="Created By" /></header></Column>
+                    <Column id="srcCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Matchsource", "leadingProperty": "Matchsource", "sortProperty": "Matchsource", "filterProperty": "Matchsource", "columnIndex": 0}'/></customData><header><Text id="_IDGenText76" text="Match Source" /></header></Column>
+                    <Column id="matchMonthCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Matchschedmonth", "leadingProperty": "Matchschedmonth", "sortProperty": "Matchschedmonth", "filterProperty": "Matchschedmonth", "columnIndex": 1}'/></customData><header><Text id="_IDGenText77" text="Match Scheduled Month" /></header></Column>
+                    <Column id="weekCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "WeekID", "leadingProperty": "WeekID", "sortProperty": "WeekID", "filterProperty": "WeekID", "columnIndex": 2}'/></customData><header><Text id="_IDGenText78" text="Week ID" /></header></Column>
+                    <Column id="commCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Commodity", "leadingProperty": "Commodity", "sortProperty": "Commodity", "filterProperty": "Commodity", "columnIndex": 3}'/></customData><header><Text id="_IDGenText79" text="Commodity" /></header></Column>
+                    <Column id="planQtyCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Matchquantity", "leadingProperty": "Matchquantity", "sortProperty": "Matchquantity", "filterProperty": "Matchquantity", "columnIndex": 4}'/></customData><header><Text id="_IDGenText80" text="Planned Qty" /></header></Column>
+                    <Column id="purDealCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Purchasedeal", "leadingProperty": "Purchasedeal", "sortProperty": "Purchasedeal", "filterProperty": "Purchasedeal", "columnIndex": 5}'/></customData><header><Text id="_IDGenText81" text="Purchase Deal" /></header></Column>
+                    <Column id="purDocCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Purchasedocument", "leadingProperty": "Purchasedocument", "sortProperty": "Purchasedocument", "filterProperty": "Purchasedocument", "columnIndex": 6}'/></customData><header><Text id="_IDGenText82" text="Purchase Doc." /></header></Column>
+                    <Column id="purItemCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Purchasedocitem", "leadingProperty": "Purchasedocitem", "sortProperty": "Purchasedocitem", "filterProperty": "Purchasedocitem", "columnIndex": 7}'/></customData><header><Text id="_IDGenText83" text="Purch. Doc Item" /></header></Column>
+                    <Column id="purQtyCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Purchquantity", "leadingProperty": "Purchquantity", "sortProperty": "Purchquantity", "filterProperty": "Purchquantity", "columnIndex": 8}'/></customData><header><Text id="_IDGenText84" text="Purchase Qty" /></header></Column>
+                    <Column id="salesDealCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Salesdeal", "leadingProperty": "Salesdeal", "sortProperty": "Salesdeal", "filterProperty": "Salesdeal", "columnIndex": 9}'/></customData><header><Text id="_IDGenText85" text="Sales Deal" /></header></Column>
+                    <Column id="salesDocCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Salesdocument", "leadingProperty": "Salesdocument", "sortProperty": "Salesdocument", "filterProperty": "Salesdocument", "columnIndex": 10}'/></customData><header><Text id="_IDGenText86" text="Sales Document" /></header></Column>
+                    <Column id="salesItemCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Salesdocitem", "leadingProperty": "Salesdocitem", "sortProperty": "Salesdocitem", "filterProperty": "Salesdocitem", "columnIndex": 11}'/></customData><header><Text id="_IDGenText87" text="Sales Document Item" /></header></Column>
+                    <Column id="salesQtyCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Salesquantity", "leadingProperty": "Salesquantity", "sortProperty": "Salesquantity", "filterProperty": "Salesquantity", "columnIndex": 12}'/></customData><header><Text id="_IDGenText88" text="Sales Quantity" /></header></Column>
+                    <Column id="plantCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Plant", "leadingProperty": "Plant", "sortProperty": "Plant", "filterProperty": "Plant", "columnIndex": 13}'/></customData><header><Text id="_IDGenText89" text="Plant" /></header></Column>
+                    <Column id="storageCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Storagelocation", "leadingProperty": "Storagelocation", "sortProperty": "Storagelocation", "filterProperty": "Storagelocation", "columnIndex": 14}'/></customData><header><Text id="_IDGenText90" text="Storage Loc." /></header></Column>
+                    <Column id="onHandCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Invquantity", "leadingProperty": "Invquantity", "sortProperty": "Invquantity", "filterProperty": "Invquantity", "columnIndex": 15}'/></customData><header><Text id="_IDGenText91" text="On-Hand Inv." /></header></Column>
+                    <Column id="supplierCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Supplier", "leadingProperty": "Supplier", "sortProperty": "Supplier", "filterProperty": "Supplier", "columnIndex": 16}'/></customData><header><Text id="_IDGenText92" text="Supplier" /></header></Column>
+                    <Column id="customerCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Customer", "leadingProperty": "Customer", "sortProperty": "Customer", "filterProperty": "Customer", "columnIndex": 17}'/></customData><header><Text id="_IDGenText93" text="Customer" /></header></Column>
+                    <Column id="originCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Origin", "leadingProperty": "Origin", "sortProperty": "Origin", "filterProperty": "Origin", "columnIndex": 18}'/></customData><header><Text id="_IDGenText94" text="Origin" /></header></Column>
+                    <Column id="originNameCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Originname", "leadingProperty": "Originname", "sortProperty": "Originname", "filterProperty": "Originname", "columnIndex": 19}'/></customData><header><Text id="_IDGenText95" text="Origin Name" /></header></Column>
+                    <Column id="destCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Destination", "leadingProperty": "Destination", "sortProperty": "Destination", "filterProperty": "Destination", "columnIndex": 20}'/></customData><header><Text id="_IDGenText96" text="Destination" /></header></Column>
+                    <Column id="destNameCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "DestinationName", "leadingProperty": "DestinationName", "sortProperty": "DestinationName", "filterProperty": "DestinationName", "columnIndex": 21}'/></customData><header><Text id="_IDGenText97" text="Dest. Name" /></header></Column>
+                    <Column id="motCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransport", "leadingProperty": "ModeOfTransport", "sortProperty": "ModeOfTransport", "filterProperty": "ModeOfTransport", "columnIndex": 22}'/></customData><header><Text id="_IDGenText98" text="MOT" /></header></Column>
+                    <Column id="modeCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "ModeOfTransportText", "leadingProperty": "ModeOfTransportText", "sortProperty": "ModeOfTransportText", "filterProperty": "ModeOfTransportText", "columnIndex": 23}'/></customData><header><Text id="_IDGenText99" text="Mode of Trans." /></header></Column>
+                    <Column id="matchStatusCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Matchstatus", "leadingProperty": "Matchstatus", "sortProperty": "Matchstatus", "filterProperty": "Matchstatus", "columnIndex": 24}'/></customData><header><Text id="_IDGenText100" text="Match Status" /></header></Column>
+                    <Column id="purSchedDateCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Purchscheddate", "leadingProperty": "Purchscheddate", "sortProperty": "Purchscheddate", "filterProperty": "Purchscheddate", "columnIndex": 25}'/></customData><header><Text id="_IDGenText101" text="Purch. Sched. Date" /></header></Column>
+                    <Column id="purIncotermsCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "PIncoTerms", "leadingProperty": "PIncoTerms", "sortProperty": "PIncoTerms", "filterProperty": "PIncoTerms", "columnIndex": 26}'/></customData><header><Text id="_IDGenText102" text="P IncoTerms" /></header></Column>
+                    <Column id="purTxCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "PTransactionType", "leadingProperty": "PTransactionType", "sortProperty": "PTransactionType", "filterProperty": "PTransactionType", "columnIndex": 27}'/></customData><header><Text id="_IDGenText103" text="Purch. Trans. Type" /></header></Column>
+                    <Column id="salesSchedDateCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "Salescheddate", "leadingProperty": "Salescheddate", "sortProperty": "Salescheddate", "filterProperty": "Salescheddate", "columnIndex": 28}'/></customData><header><Text id="_IDGenText104" text="Sales Sched. Date" /></header></Column>
+                    <Column id="salesIncotermsCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "SIncoTerms", "leadingProperty": "SIncoTerms", "sortProperty": "SIncoTerms", "filterProperty": "SIncoTerms", "columnIndex": 29}'/></customData><header><Text id="_IDGenText105" text="S IncoTerms" /></header></Column>
+                    <Column id="salesTxCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "STransactionType", "leadingProperty": "STransactionType", "sortProperty": "STransactionType", "filterProperty": "STransactionType", "columnIndex": 30}'/></customData><header><Text id="_IDGenText106" text="Sales transation type" /></header></Column>
+                    <Column id="createdAtCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "CreatedAt", "leadingProperty": "CreatedAt", "sortProperty": "CreatedAt", "filterProperty": "CreatedAt", "columnIndex": 31}'/></customData><header><Text id="_IDGenText107" text="Created At" /></header></Column>
+                    <Column id="createdByCol"><customData><core:CustomData key="p13nData" value='\{"columnKey": "CreatedBy", "leadingProperty": "CreatedBy", "sortProperty": "CreatedBy", "filterProperty": "CreatedBy", "columnIndex": 32}'/></customData><header><Text id="_IDGenText108" text="Created By" /></header></Column>
                     <!-- <Column id="_IDGenColumn" ><header><Text id="_IDGenText209"  text="Nomination Quantity" /></header></Column> -->
             </columns>
 
@@ -608,32 +707,32 @@
                 <ColumnListItem id="monthRo">
                     <cells>
             
-            <Text id="mpsr" text="{MatchPosData>Matchsource}"/>
-            <Text id="_IDGenText164" text="{MatchPosData>Matchschedmonth}"/>
-            <Text id="_IDGenText165" text="{MatchPosData>WeekID}"/>
-            <Text id="_IDGenText166" text="{MatchPosData>Commodity}"/>
-            <Text id="_IDGenText167" text="{MatchPosData>Matchquantity}"/>
-            <Text id="_IDGenText168" text="{MatchPosData>Purchasedeal}"/>
-            <Text id="_IDGenText169" text="{MatchPosData>Purchasedocument}"/>
-            <Text id="_IDGenText170" text="{MatchPosData>Purchasedocitem}"/>
-            <Text id="_IDGenText171" text="{MatchPosData>Purchquantity}"/>
-            <Text id="_IDGenText172" text="{MatchPosData>Salesdeal}"/>
-            <Text id="_IDGenText173" text="{MatchPosData>Salesdocument}"/>
-            <Text id="_IDGenText174" text="{MatchPosData>Salesdocitem}"/>
-            <Text id="_IDGenText175" text="{MatchPosData>Salesquantity}"/>
-            <Text id="_IDGenText176" text="{MatchPosData>Plant}"/>
-            <Text id="_IDGenText177" text="{MatchPosData>Storagelocation}"/>
-            <Text id="_IDGenText178" text="{MatchPosData>Invquantity}"/>
-            <Text id="_IDGenText179" text="{MatchPosData>Supplier}"/>
-            <Text id="_IDGenText180" text="{MatchPosData>Customer}"/>
-            <Text id="_IDGenText181" text="{MatchPosData>Origin}"/>
-            <Text id="_IDGenText182" text="{MatchPosData>Originname}"/>
-            <Text id="_IDGenText183" text="{MatchPosData>Destination}"/>
-            <Text id="_IDGenText184" text="{MatchPosData>DestinationName}"/>
-            <Text id="_IDGenText185" text="{MatchPosData>ModeOfTransport}"/>
-            <Text id="_IDGenText186" text="{MatchPosData>ModeOfTransportText}"/>
-            <Text id="_IDGenText187" text="{MatchPosData>Matchstatus}"/>
-              <!-- <Text id="_IDGenText109" text="{MatchPosData>Nominationquanity}"/> -->
+            <Text id="mpsr" text="{Matchsource}"/>
+            <Text id="_IDGenText164" text="{Matchschedmonth}"/>
+            <Text id="_IDGenText165" text="{WeekID}"/>
+            <Text id="_IDGenText166" text="{Commodity}"/>
+            <Text id="_IDGenText167" text="{Matchquantity}"/>
+            <Text id="_IDGenText168" text="{Purchasedeal}"/>
+            <Text id="_IDGenText169" text="{Purchasedocument}"/>
+            <Text id="_IDGenText170" text="{Purchasedocitem}"/>
+            <Text id="_IDGenText171" text="{Purchquantity}"/>
+            <Text id="_IDGenText172" text="{Salesdeal}"/>
+            <Text id="_IDGenText173" text="{Salesdocument}"/>
+            <Text id="_IDGenText174" text="{Salesdocitem}"/>
+            <Text id="_IDGenText175" text="{Salesquantity}"/>
+            <Text id="_IDGenText176" text="{Plant}"/>
+            <Text id="_IDGenText177" text="{Storagelocation}"/>
+            <Text id="_IDGenText178" text="{Invquantity}"/>
+            <Text id="_IDGenText179" text="{Supplier}"/>
+            <Text id="_IDGenText180" text="{Customer}"/>
+            <Text id="_IDGenText181" text="{Origin}"/>
+            <Text id="_IDGenText182" text="{Originname}"/>
+            <Text id="_IDGenText183" text="{Destination}"/>
+            <Text id="_IDGenText184" text="{DestinationName}"/>
+            <Text id="_IDGenText185" text="{ModeOfTransport}"/>
+            <Text id="_IDGenText186" text="{ModeOfTransportText}"/>
+            <Text id="_IDGenText187" text="{Matchstatus}"/>
+              <!-- <Text id="_IDGenText109" text="{Nominationquanity}"/> -->
             
             <!-- text="{
                                      path :'OblDetailData>DueDate',
@@ -642,31 +741,32 @@
                                           pattern :'yyyy/MMM/dd'
                                      }
                                      }" -->
-            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText188" text="{path :'MatchPosData>Purchscheddate',
+            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText188" text="{path :'Purchscheddate',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MMM/dd'
+                                                pattern :'yyyy/MM/dd'
                                             }  }"/>
-            <Text id="_IDGenText189" text="{MatchPosData>PIncoTerms}"/>
-            <Text id="_IDGenText190" text="{MatchPosData>PTransactionType}"/>
-            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText191" text="{path :'MatchPosData>Salescheddate',
+            <Text id="_IDGenText189" text="{PIncoTerms}"/>
+            <Text id="_IDGenText190" text="{PTransactionType}"/>
+            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText191" text="{path :'Salescheddate',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MMM/dd'
+                                                pattern :'yyyy/MM/dd'
                                             }  }"/>
-            <Text id="_IDGenText192" text="{MatchPosData>SIncoTerms}"/>
-            <Text id="_IDGenText193" text="{MatchPosData>STransactionType}"/>
-            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText194" text="{path :'MatchPosData>CreatedAt',
+            <Text id="_IDGenText192" text="{SIncoTerms}"/>
+            <Text id="_IDGenText193" text="{STransactionType}"/>
+            <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText194" text="{path :'CreatedAt',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MMM/dd'
+                                                pattern :'yyyy/MM/dd'
                                             }  }"/>
-            <Text id="_IDGenText195" text="{MatchPosData>CreatedBy}"/>
+            <Text id="_IDGenText195" text="{CreatedBy}"/>
        
         </cells>
  </ColumnListItem>
             </items>
         </Table>
+    </smartTable:SmartTable>
         </ScrollContainer>
     </VBox>
     </Panel>
