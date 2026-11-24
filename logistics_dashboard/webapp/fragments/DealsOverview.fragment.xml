@@ -139,6 +139,7 @@
         tableType="ResponsiveTable"
         header="Deal Details"
         showRowCount="true"
+        useInfoToolbar="On"
         enableAutoBinding="false"
         useVariantManagement="true"
         persistencyKey="genslogiques.logisticsdashboard.DealDetailsTable"
