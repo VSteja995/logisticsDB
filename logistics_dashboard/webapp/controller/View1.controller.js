@@ -895,6 +895,10 @@ _loadNominationDropdownData: function () {
             // Logistics Planning: Commodity + Mode
             if (oCfg.cmdtyMot) {
                 var oPos = this._oPosFilterState || {};
+                if (sKey === "matchSmt" && this._bMatchUseDefaults) {
+                    // Matched Positions Refresh: start-up filters (Mode 01, no Commodity)
+                    oPos = { motKey: "01", commodityKeys: [] };
+                }
                 var aCmdty = oPos.commodityKeys || [];
                 if (aCmdty.length) {
                     oBP.filters.push(new Filter({
@@ -2469,116 +2473,44 @@ _readAllODataPages: function (sPath) {
 
 
 onMatchPosRefresh: function () {
-
-    var oView = this.getView();
-
-    var dFrom = this._oPosFilterState.fromDate;
-    var dTo = this._oPosFilterState.toDate;
-
+    // Reloads ONLY the Matched Positions table with its start-up data:
+    // Mode = Road (01), no Commodity, and no table column filters / sorting.
+    // The filter panel is not changed; the next filter change there applies again
+    // (_applyPositionFilters clears _bMatchUseDefaults).
+    this._bMatchUseDefaults = true;
+    var oSmt = this.byId("MainPnlFra013--matchSmt");
+    try {
+        var oVariant = oSmt && oSmt.fetchVariant && oSmt.fetchVariant();
+        if (oVariant && (oVariant.filter || oVariant.sort)) {
+            delete oVariant.filter;
+            delete oVariant.sort;
+            oSmt.applyVariant(oVariant);
+        }
+    } catch (e) {
+        Log.warning("Could not clear Matched Positions table filters / sorting", e);
+    }
+    this._rebindSmartTable("matchSmt");
+    MessageToast.show("Matched Positions refreshed.");
+},
+      
+onMonthRefresh: function () {
+    // Reloads ONLY the Monthly Planning Summary table, with the current From / To dates
+    // (the other Logistics Planning tables are not reloaded)
+    var oPos = this._oPosFilterState || {};
+    var dFrom = oPos.fromDate;
+    var dTo   = oPos.toDate;
     if (!dFrom || !dTo) {
         var oPosDates = this._getFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
         dFrom = oPosDates.from;
         dTo   = oPosDates.to;
     }
-
     if (!dFrom || !dTo) {
         MessageToast.show("Please select a valid date range.");
         return;
     }
-
-    var oMatchModel =
-        oView.getModel("MatchPosData");
-
-    if (oMatchModel) {
-        oMatchModel.setProperty(
-            "/MatchPosSet",
-            []
-        );
-    }
-
-    this._applyPositionFilters(
-        dFrom,
-        dTo
-    );
-
-    MessageToast.show(
-        "Matched Positions refreshed."
-    );
-},
-      
-onMonthRefresh: function () {
-
-
-    var oView = this.getView();
-
-    // =====================================================
-    // 1. Get current date range from filter state
-    // =====================================================
-
-    var dFrom = this._oPosFilterState.fromDate;
-    var dTo   = this._oPosFilterState.toDate;
-
-
-    // =====================================================
-    // 2. If filter state is empty, get dates from UI
-    // =====================================================
-
-    if (!dFrom || !dTo) {
-
-        var oPosDates = this._getFromToDates("MainPnlFra013--posFromDp", "MainPnlFra013--posToDp");
-        dFrom = oPosDates.from;
-        dTo   = oPosDates.to;
-    }
-
-
-    // =====================================================
-    // 3. Validate date range
-    // =====================================================
-
-    if (!dFrom || !dTo) {
-
-        MessageToast.show(
-            "Please select a valid date range."
-        );
-
-        return;
-    }
-
-
-    // =====================================================
-    // 4. Clear current Monthly Planning Summary data
-    // =====================================================
-
-    var oMonthModel =
-        oView.getModel("PosSmryData");
-
-    if (oMonthModel) {
-
-        oMonthModel.setProperty(
-            "/PosSmrySet",
-            []
-        );
-
-    }
-
-
-    // =====================================================
-    // 5. Reload PositionsSummary from backend
-    // =====================================================
-
-    this._applyPositionFilters(
-        dFrom,
-        dTo
-    );
-
-
-    Log.debug("Monthly Planning Summary refreshed:", {
-            fromDate: dFrom,
-            toDate: dTo,
-            mode: this._oPosFilterState.motKey,
-            commodity: this._oPosFilterState.commodityKeys
-        });
-
+    this._oPosSmtDates = { from: dFrom, to: dTo };
+    this._rebindSmartTable("monthSmt");
+    MessageToast.show("Monthly Planning Summary refreshed.");
 },
 
 
@@ -2754,6 +2686,7 @@ if (oMonthModel) {
             // Supply, Demand, Monthly Planning Summary and Matched Positions are SmartTables:
             // remember the dates and reload them (filters are added in onSmartTableBeforeRebind)
             this._oPosSmtDates = { from: dFrom, to: dTo };
+            this._bMatchUseDefaults = false;   // filter panel values apply again to Matched Positions
             ["entSmt", "oblSmt", "monthSmt", "matchSmt"].forEach(this._rebindSmartTable, this);
             var checkDone  = function () {
                 iCompleted++;

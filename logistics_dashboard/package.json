@@ -343,9 +343,9 @@
     "ssri": "^12.0.0",
     "statuses": "^2.0.2",
     "strict-uri-encode": "^2.0.0",
+    "string_decoder": "^1.1.1",
     "string-width": "^4.2.3",
     "string-width-cjs": "^4.2.3",
-    "string_decoder": "^1.1.1",
     "strip-ansi": "^6.0.1",
     "strip-ansi-cjs": "^6.0.1",
     "strip-json-comments": "^2.0.1",
@@ -402,7 +402,7 @@
   "devDependencies": {
     "@sap-ux/ui5-middleware-fe-mockserver": "2",
     "@sap/ux-ui5-tooling": "1",
-    "@ui5/cli": "^4.0.73",
+    "@ui5/cli": "^4.1.0",
     "@ui5/linter": "^1.23.7",
     "rimraf": "^6.1.3"
   },

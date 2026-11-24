@@ -1521,6 +1521,20 @@ body.fullScreenLock {
 .sapMScrollCont .sapUiCompSmartTable > .sapMFlexItem:has(> .sapMTB) > .sapMTB {
     width: 100% !important;
 }
+/* The "n table filters active" info bar (with its clear X) is pinned the same way:
+   left edge of the visible area, exactly as wide as it, so the X is always in view */
+.sapMScrollCont .sapUiCompSmartTable .sapMListInfoTBarContainer,
+.sapMScrollCont .sapUiCompSmartTable .sapMListInfoTBar {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 5 !important;
+    width: 100cqw !important;
+    max-width: 100cqw !important;
+    box-sizing: border-box !important;
+}
+.sapMScrollCont .sapUiCompSmartTable .sapMListInfoTBarContainer > .sapMListInfoTBar {
+    width: 100% !important;
+}
 .appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeader > th,
 .appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeaderCell {
     position: sticky !important;

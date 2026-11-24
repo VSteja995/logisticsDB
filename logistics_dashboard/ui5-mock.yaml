@@ -15,6 +15,7 @@ server:
             - /resources
             - /test-resources
           url: https://ui5.sap.com
+          version: "1.120.26" # same release line as the SAP system (1.120.23 is not on the CDN)
         backend:
           - path: /sap
             url: http://gens.sapvista.com:50000
