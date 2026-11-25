@@ -1,0 +1,77 @@
+[     444ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/test-resources/sap/ushell/bootstrap/sandbox.js:1
+[     479ms] [INFO] 2026-11-25 14:15:17 Device API logging initialized - DEVICE @ http://localhost:8080/resources/sap-ui-core.js:1101
+[     925ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/table/library-preload.js:1
+[     956ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/library-preload.js:1
+[    1112ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/library-preload.js:1
+[    1113ms] [ERROR] 2026-11-25 14:15:18.220399 failed to load JavaScript resource: sap/ui/layout/library-preload.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1115ms] [ERROR] 2026-11-25 14:15:18.222500 failed to load 'sap/ui/layout/library-preload.js' (failed to load 'sap/ui/layout/library-preload.js' from ../resources/sap/ui/layout/library-preload.js: script load error), falling back to library-preload.json -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1266ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/core/messagebundle_en.properties:1
+[    1274ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/tnt/library-preload.js:1
+[    1328ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/tnt/library-preload.js:1
+[    1328ms] [ERROR] 2026-11-25 14:15:18.436100 failed to load JavaScript resource: sap/tnt/library-preload.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1328ms] [ERROR] 2026-11-25 14:15:18.436399 failed to load 'sap/tnt/library-preload.js' (failed to load 'sap/tnt/library-preload.js' from ../resources/sap/tnt/library-preload.js: script load error), falling back to library-preload.json -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1358ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/comp/library-preload.js:1
+[    1383ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/table/library-preload.js:1
+[    1383ms] [ERROR] 2026-11-25 14:15:18.491199 failed to load JavaScript resource: sap/ui/table/library-preload.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1384ms] [ERROR] 2026-11-25 14:15:18.491500 failed to load 'sap/ui/table/library-preload.js' (failed to load 'sap/ui/table/library-preload.js' from ../resources/sap/ui/table/library-preload.js: script load error), falling back to library-preload.json -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1390ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/comp/library-preload.js:1
+[    1390ms] [ERROR] 2026-11-25 14:15:18.497899 failed to load JavaScript resource: sap/ui/comp/library-preload.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1390ms] [ERROR] 2026-11-25 14:15:18.498300 failed to load 'sap/ui/comp/library-preload.js' (failed to load 'sap/ui/comp/library-preload.js' from ../resources/sap/ui/comp/library-preload.js: script load error), falling back to library-preload.json -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1396ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/f/library-preload.js:1
+[    1427ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/library-preload.json:1
+[    1427ms] [ERROR] 2026-11-25 14:15:18.535300 failed to load '../resources/sap/ui/layout/library-preload.json': Not Found -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1447ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/f/library-preload.js:1
+[    1448ms] [ERROR] 2026-11-25 14:15:18.555699 failed to load JavaScript resource: sap/f/library-preload.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1448ms] [ERROR] 2026-11-25 14:15:18.556199 failed to load 'sap/f/library-preload.js' (failed to load 'sap/f/library-preload.js' from ../resources/sap/f/library-preload.js: script load error), falling back to library-preload.json -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1474ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/favicon.ico:1
+[    1694ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/table/library-preload.json:1
+[    1696ms] [ERROR] 2026-11-25 14:15:18.804199 failed to load '../resources/sap/ui/table/library-preload.json': Not Found -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    1727ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/core/messagebundle.properties:1
+[    1745ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/comp/library-preload.json:1
+[    1746ms] [ERROR] 2026-11-25 14:15:18.853399 failed to load '../resources/sap/ui/comp/library-preload.json': Not Found -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    2289ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/tnt/library-preload.json:1
+[    2290ms] [ERROR] 2026-11-25 14:15:19.397800 failed to load '../resources/sap/tnt/library-preload.json': Not Found -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    2358ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/f/library-preload.json:1
+[    2359ms] [ERROR] 2026-11-25 14:15:19.466399 failed to load '../resources/sap/f/library-preload.json': Not Found -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    2676ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/tnt/library.js:1
+[    2706ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/library.js:1
+[    2776ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/fl/library-preload-write.js:1
+[    2827ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/core/themes/sap_horizon/library.css:1
+[    2836ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/m/themes/sap_horizon/library.css:1
+[    2843ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/fl/themes/sap_horizon/library.css:1
+[    2848ms] [ERROR] 2026-11-25 14:15:19.956199 [FUTURE FATAL] One or more parameters could not be found. - sap.ui.core.theming.Parameters  @ http://localhost:8080/resources/sap-ui-core.js:47
+[    2872ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/tnt/library.js:1
+[    2872ms] [ERROR] 2026-11-25 14:15:19.979699 failed to load JavaScript resource: sap/tnt/library.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    2875ms] ModuleError: failed to load 'sap/tnt/library.js' from ../resources/sap/tnt/library.js: script load error
+    at we (http://localhost:8080/resources/sap-ui-core.js:10:6645)
+    at ge.failWith (http://localhost:8080/resources/sap-ui-core.js:10:4709)
+    at HTMLScriptElement.i (http://localhost:8080/resources/sap-ui-core.js:10:10498)
+Caused by: Error: script load error
+    at HTMLScriptElement.i (http://localhost:8080/resources/sap-ui-core.js:10:10540)
+[    2899ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/fl/library-preload-write.js:1
+[    2899ms] [ERROR] 2026-11-25 14:15:20.007199 failed to load JavaScript resource: sap/ui/fl/library-preload-write.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3066ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/Grid.js:1
+[    3257ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/table/rowmodes/Type.js:1
+[    3257ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/library.js:1
+[    3257ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/mdc/library.js:1
+[    3258ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/fl/write/api/ControlPersonalizationWriteAPI.js:1
+[    3260ms] [ERROR] 2026-11-25 14:15:20.367399 failed to load JavaScript resource: sap/ui/layout/library.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3262ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/GridData.js:1
+[    3367ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/GridData.js:1
+[    3367ms] [ERROR] 2026-11-25 14:15:20.475300 failed to load JavaScript resource: sap/ui/layout/GridData.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3368ms] [ERROR] 2026-11-25 14:15:20.476000 Flexibility change handler registration failed.
+ControlType: sap.m.upload.UploadSetwithTable
+Failed to resolve dependencies of 'sap/m/upload/p13n/flexibility/UploadSetwithTable.flexibility.js'
+ -> 'sap/m/upload/p13n/handlers/ChangeHandler.js'
+  -> 'sap/m/upload/p13n/PersManager.js'
+   -> 'sap/m/upload/p13n/mediator/SortMediator.js'
+    -> 'sap/m/p13n/SortPanel.js'
+     -> 'sap/ui/layout/GridData.js': failed to load 'sap/ui/layout/GridData.js' from ../resources/sap/ui/layout/GridData.js: script load error -   @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3387ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/fl/write/api/ControlPersonalizationWriteAPI.js:1
+[    3387ms] [ERROR] 2026-11-25 14:15:20.495199 failed to load JavaScript resource: sap/ui/fl/write/api/ControlPersonalizationWriteAPI.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3421ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/mdc/library.js:1
+[    3422ms] [ERROR] 2026-11-25 14:15:20.529699 failed to load JavaScript resource: sap/ui/mdc/library.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3425ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/table/rowmodes/Type.js:1
+[    3425ms] [ERROR] 2026-11-25 14:15:20.533300 failed to load JavaScript resource: sap/ui/table/rowmodes/Type.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
+[    3623ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:8080/resources/sap/ui/layout/Grid.js:1
+[    3623ms] [ERROR] 2026-11-25 14:15:20.731300 failed to load JavaScript resource: sap/ui/layout/Grid.js -  sap.ui.ModuleSystem @ http://localhost:8080/resources/sap-ui-core.js:47
