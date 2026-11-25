@@ -169,6 +169,7 @@ sap.ui.define([
                 toDate: null,
                 commodityKeys: [],
                 materialGroupKeys: [],
+                uomKeys: [],
                 motKey: "01"   // default MoT = Truck
             };
             this._oPosFilterState = {
@@ -196,6 +197,11 @@ sap.ui.define([
             oMatGrpModel.setSizeLimit(10000); // default limit of 100 would cut the list
             this.getView().setModel(oMatGrpModel, "MaterialGroupData");
             this._loadMaterialGroups();
+
+            // UOM value help (Deals Overview)
+            var oUomModel = new JSONModel({ UnitOfMeasureSet: [] });
+            oUomModel.setSizeLimit(10000);
+            this.getView().setModel(oUomModel, "UomData");
 
             var oDealQtyMotModel = new JSONModel({ DealQtyMotSet: [] });
             this.getView().setModel(oDealQtyMotModel, "dealQtyMotData");
@@ -1109,6 +1115,24 @@ _loadNominationDropdownData: function () {
                 });
                 oBP.filters.push(new Filter({ filters: aOr, and: false }));
             }
+
+            // UOM selection
+            var aUom = s.uomKeys || [];
+            if (aUom.length) {
+                oBP.filters.push(new Filter({
+                    filters: aUom.map(function (sKey) { return new Filter("UOM", FilterOperator.EQ, sKey); }),
+                    and: false
+                }));
+            }
+        },
+
+        onDealUomSelectionFinish: function (oEvent) {
+            this._oDealFilterState.uomKeys = oEvent.getSource().getSelectedKeys();
+            var dFrom = this._oDealFilterState.fromDate;
+            var dTo   = this._oDealFilterState.toDate;
+            if (dFrom && dTo) {
+                this._applyDealsFilters(dFrom, dTo);
+            }
         },
 
         // Fired by both the "From Date" and "To Date" pickers
@@ -1843,6 +1867,9 @@ onDealsRefresh: function () {
     // Remove commodity / material group filter
     this._oDealFilterState.commodityKeys = [];
     this._oDealFilterState.materialGroupKeys = [];
+    this._oDealFilterState.uomKeys = [];
+    var oUomCbo = this.byId("MainPnlFra011--DlPnl1CboUom");
+    if (oUomCbo) { oUomCbo.removeAllSelectedItems(); }
 
     var oMatGrp = this.byId("MainPnlFra011--_IDGenMultiComboBox");
     if (oMatGrp && oMatGrp.removeAllSelectedItems) {
@@ -2349,7 +2376,41 @@ _readAllODataPages: function (sPath) {
 },
 
         // ── Deals Overview: OData reads (DealQtyMot, DealDetail) ─
+        // UOM value help: parameterized CDS view /UnitOfMeasure(p_FromDate,p_ToDate)/Set
+        _loadUom: function (dFrom, dTo) {
+            var oModel = this.getView().getModel();
+            var oUom   = this.getView().getModel("UomData");
+
+            var sPath;
+            try {
+                sPath = oModel.createKey("/UnitOfMeasure", {
+                    p_FromDate: this._formatODataDate(dFrom),
+                    p_ToDate:   this._formatODataDate(dTo)
+                }) + "/Set";
+            } catch (e) {
+                Log.error("UOM createKey failed: " + e.message);
+                return;
+            }
+            oModel.read(sPath, {
+                success: function (oData) {
+                    var aRows = oData.results || [];
+                    // the service spells the unit field differently per view, so normalise to UOM
+                    var mSeen = {};
+                    var aSet  = [];
+                    aRows.forEach(function (o) {
+                        var sUom = String(o.UOM || o.Uom || o.MEINS || o.MSEHI || o.UnitOfMeasure || "").trim();
+                        if (!sUom || mSeen[sUom]) { return; }
+                        mSeen[sUom] = true;
+                        aSet.push({ UOM: sUom });
+                    });
+                    oUom.setProperty("/UnitOfMeasureSet", aSet);
+                },
+                error: function (oErr) { Log.error("UnitOfMeasure read failed", oErr && oErr.message); }
+            });
+        },
+
         _applyDealsFilters: function (dFrom, dTo) {
+            this._loadUom(dFrom, dTo);
             var sMotKey        = this._oDealFilterState.motKey;
             var iRequestId     = ++this._iDealsRequestId;
             var aCommodityKeys = this._oDealFilterState.commodityKeys || [];
@@ -2413,6 +2474,12 @@ _readAllODataPages: function (sPath) {
                         aResults = aResults.filter(function (oItem) {
                             return this._dealMatchesCommodity(oItem, aCommodityKeys);
                         }.bind(this));
+                    }
+                    var aUomKeys = this._oDealFilterState.uomKeys || [];
+                    if (aUomKeys.length > 0) {
+                        aResults = aResults.filter(function (oItem) {
+                            return oItem.UOM === undefined || aUomKeys.indexOf(String(oItem.UOM).trim()) !== -1;
+                        });
                     }
                     if (sMotKey === "01") {
                         // Truck = Road / 01

@@ -270,7 +270,7 @@ html, body, .sapUiBody {
     margin-bottom: 10px !important;
 }
 .oeFilters.oeFilterGrid2 {
-    grid-template-columns: auto minmax(10rem, 1fr) auto minmax(10rem, 1fr);
+    grid-template-columns: auto minmax(8rem, 1fr) auto minmax(8rem, 1fr) auto minmax(8rem, 1fr);
     margin-top: 0 !important;
 }
 /* each label / box wrapper is a grid cell */
@@ -1520,6 +1520,17 @@ body.fullScreenLock {
 }
 .sapMScrollCont .sapUiCompSmartTable > .sapMFlexItem:has(> .sapMTB) > .sapMTB {
     width: 100% !important;
+}
+/* Filter info bar ("N table filter active" + reset): the SmartTable box is as wide
+   as the table, so without this its reset button sits past the right edge and is
+   only reachable by scrolling sideways. Pin it to the visible width like the toolbar. */
+.sapMScrollCont .sapUiCompSmartTable .sapMListInfoTBar {
+    position: sticky !important;
+    left: 0 !important;
+    width: 100cqw !important;
+    max-width: 100cqw !important;
+    box-sizing: border-box !important;
+    z-index: 5 !important;
 }
 .appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeader > th,
 .appContent .appScreen .sapMScrollCont .sapUiCompSmartTable .sapMListTblHeaderCell {

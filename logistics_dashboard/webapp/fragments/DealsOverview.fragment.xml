@@ -78,9 +78,21 @@
                    </items>
 
                 </MultiComboBox>
+
+                     <Label id="DlPnl1LblUom" text="UOM :"></Label>
+                <MultiComboBox id="DlPnl1CboUom" width="100%" placeholder="Select UOM"
+                    selectionFinish=".onDealUomSelectionFinish"
+                    items="{UomData>/UnitOfMeasureSet}">
+                    <layoutData>
+                        <FlexItemData id="DlPnl1FidUom" growFactor="1" />
+                    </layoutData>
+                    <items>
+                        <core:ListItem id="DlPnl1ItmUom" key="{UomData>UOM}" text="{UomData>UOM}" />
+                    </items>
+                </MultiComboBox>
                     </HBox>
 
-           
+
     
     <f:GridContainer id="DlPnl1Grd018" 
         items="{dealQtyMotData>/DealQtyMotSet}"
