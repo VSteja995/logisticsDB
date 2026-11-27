@@ -425,7 +425,7 @@
                                         <Select id="_IDGenSelect2"
                                             selectedKey="{nomDialogModel>MoT}"
                                             width="8rem"
-                                            items="{path: 'nomMOTModel>/options'}"
+                                            items="{path: 'nomMOTModel>/options', templateShareable: false}"
                                             change="onNomRowMoTChange"
                                         >
                                             <core:Item id="_IDGenItem"

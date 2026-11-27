@@ -172,7 +172,7 @@
                                     path: 'DeliveryDate',
                                     type: 'DateType',
                                     formatOptions: {
-                                          pattern: 'yyyy/MM/dd'     
+                                          pattern: 'MM/dd/yyyy'     
                                     }
                                     }" ></Text>
                                     <Text id="_IDGenText118" text="{ScheduleMonth}"></Text>
@@ -260,7 +260,7 @@
                                      path :'DueDate',
                                      type :'DateType',
                                      formatOptions :{
-                                          pattern :'yyyy/MM/dd'
+                                          pattern :'MM/dd/yyyy'
                                      }
                                      }"></Text>
                                      <Text id="_IDGenText140" text="{ScheduleMonth}"></Text>
@@ -744,21 +744,21 @@
             <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText188" text="{path :'Purchscheddate',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MM/dd'
+                                                pattern :'MM/dd/yyyy'
                                             }  }"/>
             <Text id="_IDGenText189" text="{PIncoTerms}"/>
             <Text id="_IDGenText190" text="{PTransactionType}"/>
             <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText191" text="{path :'Salescheddate',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MM/dd'
+                                                pattern :'MM/dd/yyyy'
                                             }  }"/>
             <Text id="_IDGenText192" text="{SIncoTerms}"/>
             <Text id="_IDGenText193" text="{STransactionType}"/>
             <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="_IDGenText194" text="{path :'CreatedAt',
                                             type :'DateType',
                                             formatOptions :{
-                                                pattern :'yyyy/MM/dd'
+                                                pattern :'MM/dd/yyyy'
                                             }  }"/>
             <Text id="_IDGenText195" text="{CreatedBy}"/>
        

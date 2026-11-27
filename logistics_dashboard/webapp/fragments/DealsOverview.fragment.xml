@@ -91,9 +91,7 @@
                     </items>
                 </MultiComboBox>
                     </HBox>
-
-
-    
+   
     <f:GridContainer id="DlPnl1Grd018" 
         items="{dealQtyMotData>/DealQtyMotSet}"
         class="sapUiSmallMargin">
@@ -335,7 +333,7 @@
                 path: 'TradeDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }" />
 
@@ -343,7 +341,7 @@
                 path: 'ScheduleDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }"/>
                 <Text id="DlPnl2Txt101" text="{Commodity}" />
@@ -363,14 +361,14 @@
                 path: 'DeliveryStart',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }"/>
                       <Text core:require="{DateType: 'sap/ui/model/type/Date'}" id="DlPnl2Txt108A"  text="{
                 path: 'DeliveryEnd',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }"/>
                      
@@ -383,8 +381,6 @@
                 <Text id="DlPnl2Txt114" text="{Origin}" />
                 <Text id="DlPnl2Txt115" text="{DestinationName}" />
                 <Text id="DlPnl2Txt116" text="{Destination}" />
-                
-
                 <Text id="DlPnl2Txt118" text="{Pricing}" />
             </cells>
         </ColumnListItem>

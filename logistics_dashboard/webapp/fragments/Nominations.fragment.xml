@@ -232,7 +232,7 @@
                 path: 'ScheduleDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }" />
     <Text id="_IDGenText161" text="{ContractPartner}" />
@@ -500,7 +500,7 @@
                 path: 'TicketPostingDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }"/>
 
@@ -512,7 +512,7 @@
                 type: 'DateType',
                 formatOptions: {
                       source: { pattern: 'yyyyMMddHHmmss' },
-                      pattern: 'yyyy/MM/dd'
+                      pattern: 'MM/dd/yyyy'
                       }
                       }"/>
 
@@ -524,7 +524,7 @@
                 type: 'DateType',
                 formatOptions: {
                       source: { pattern: 'yyyyMMddHHmmss' },
-                      pattern: 'yyyy/MM/dd'
+                      pattern: 'MM/dd/yyyy'
                       }
                       }"/>
 
@@ -540,7 +540,7 @@
                 path: 'TicketChangedDate',
                 type: 'DateType', 
                 formatOptions: {
-                      pattern: 'yyyy/MM/dd' 
+                      pattern: 'MM/dd/yyyy' 
                       }
                       }"/>
 
