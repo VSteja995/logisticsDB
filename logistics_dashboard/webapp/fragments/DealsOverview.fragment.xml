@@ -115,10 +115,10 @@
             <cells>
                 <Text id="DlPnl1Txt031" text="{dealQtyMotData>Commodity}" />
                 <!-- <Text id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" /> -->
-                <Link id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" />
+                <Link id="DlPnl1Txt032" text="{dealQtyMotData>Purchase} | {dealQtyMotData>PlannedPurchase}" press=".listPurchseDeals" />
 
                 <!-- <Text id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" /> -->
-                <Link id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" />
+                <Link id="DlPnl1Txt033" text="{dealQtyMotData>Sale} | {dealQtyMotData>PlannedSale}" press=".listSaleDeals" />
 
             </cells>
         </ColumnListItem>

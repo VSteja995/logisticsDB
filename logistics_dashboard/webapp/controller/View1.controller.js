@@ -1088,6 +1088,30 @@ _loadNominationDropdownData: function () {
             }
         },
 
+        // Card link press: show only this commodity's deals of one transaction type in Deal Details
+        _filterDealDetailsFromCard: function (oEvent, sTxType, sLabel) {
+            var oCtx = oEvent.getSource().getBindingContext("dealQtyMotData");
+            var sCommodity = oCtx ? String(oCtx.getProperty("Commodity") || "").trim() : "";
+            if (!sCommodity) { return; }
+            this._oDealLinkFilter = { commodity: sCommodity, txType: sTxType };
+            this._rebindDealSmartTable();
+            // bring the Deal Details table into view
+            var oDom = this.byId("MainPnlFra011--DlPnl2Pnl034");
+            oDom = oDom && oDom.getDomRef();
+            if (oDom && oDom.scrollIntoView) {
+                oDom.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            MessageToast.show(sLabel + " deals: " + sCommodity);
+        },
+
+        listPurchseDeals: function (oEvent) {
+            this._filterDealDetailsFromCard(oEvent, "P", "Purchase");
+        },
+
+        listSaleDeals: function (oEvent) {
+            this._filterDealDetailsFromCard(oEvent, "S", "Sale");
+        },
+
         // Fired by the SmartTable before every load (also after sort / filter / view changes)
         onDealBeforeRebind: function (oEvent) {
             var oSmt = oEvent.getSource();
@@ -1114,6 +1138,13 @@ _loadNominationDropdownData: function () {
                     aOr.push(new Filter("Material", FilterOperator.EQ, sKey));
                 });
                 oBP.filters.push(new Filter({ filters: aOr, and: false }));
+            }
+
+            // Card link (Purch / Sales): Commodity + Transaction Type (P / S)
+            var oLink = this._oDealLinkFilter;
+            if (oLink) {
+                oBP.filters.push(new Filter("Commodity", FilterOperator.EQ, oLink.commodity));
+                oBP.filters.push(new Filter("TransactionType", FilterOperator.EQ, oLink.txType));
             }
 
             // UOM selection
@@ -2410,6 +2441,7 @@ _readAllODataPages: function (sPath) {
         },
 
         _applyDealsFilters: function (dFrom, dTo) {
+            this._oDealLinkFilter = null;   // card link filter is dropped when the main filters change
             this._loadUom(dFrom, dTo);
             var sMotKey        = this._oDealFilterState.motKey;
             var iRequestId     = ++this._iDealsRequestId;
@@ -4343,6 +4375,7 @@ if (dFrom && dTo) {
             var sOriginLocation = sOriginDisplay;
             var sOriginQty = _fmtQty(nPurchQty, sPurchUOM);
             var sOriginPartner = sSupplierDisplay;
+            var sOriginDateDisplay = _fmtDate(sPurchDateVal);
 
             var sDestinationDealNumber = sSalesDealNumber;
             var sDestinationLocation = sDestDisplay;
@@ -4375,6 +4408,16 @@ if (dFrom && dTo) {
                 sLocationRightLabel = "Inventory Location";
                 sLocationRightValue = sDestDisplay || sDest || "";
             } else if (bIsI2O) {
+                // Origin is Inventory: the purchase fields are empty on an I2O match,
+                // so show the inventory data (Plant / Storage Location / On-Hand Inventory)
+                var nInvQty = parseFloat(oRow.Invquantity || oRow.InventoryQty || oRow.OnHandInventory) || 0;
+                var sInvUOM = oRow.Invuom || oRow.InventoryUOM || sUOM;
+                var sInvLoc = sPlantVal ? (sPlantVal + (sStorageLocVal ? " — " + sStorageLocVal : "")) : sStorageLocVal;
+                sOriginDealNumber = "";   // inventory has no deal number
+                sOriginLocation = sInvLoc || sOriginDisplay;
+                sOriginQty = _fmtQty(nInvQty, sInvUOM);
+                sOriginPartner = "";
+                sOriginDateDisplay = _fmtDate(sSalesDateVal);   // inventory is available up to the obligation date
                 sLocationLeftLabel = "Inventory Location";
                 sLocationLeftValue = sOriginDisplay || sOrigin || "";
                 sLocationRightLabel = "Obligation Location";
@@ -4411,6 +4454,7 @@ if (dFrom && dTo) {
                 OriginLocation: sOriginLocation,
                 OriginQty: sOriginQty,
                 OriginPartner: sOriginPartner,
+                OriginDateDisplay: sOriginDateDisplay,
 
                 DestinationDealNumber: sDestinationDealNumber,
                 DestinationLocation: sDestinationLocation,

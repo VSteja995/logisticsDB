@@ -189,7 +189,7 @@
                                                 class="nom-tile-label"
                                             />
                                             <Text id="_IDGenText201"
-                                                text="{nomDialogModel>/PurchSchedDateDisplay}"
+                                                text="{nomDialogModel>/OriginDateDisplay}"
                                                 class="nom-tile-value"
                                             />
                                         </FlexBox>
