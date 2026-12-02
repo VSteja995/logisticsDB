@@ -124,6 +124,7 @@
         </ColumnListItem>
     </items>
 </Table>
+
                 </ScrollContainer>
             </VBox>
         </f:items>

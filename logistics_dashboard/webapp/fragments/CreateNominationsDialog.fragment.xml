@@ -515,8 +515,7 @@
                 text="Confirm Nomination(s)"
                 type="Emphasized"
                 icon="sap-icon://accept"
-                press="onNomDialogSubmit"
-            />
+                press="onNomDialogSubmit" />
         </beginButton>
         <endButton>
             <Button id="_IDGenButton3"

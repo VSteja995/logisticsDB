@@ -3736,6 +3736,63 @@ aResults.splice(iParentIdx, 1);
 },
 
 
+onCancelNominations: function () {
+    var that = this;
+    var oTable = this.byId("MainPnlFra015--NomPnl2Tbl062");
+    var oOData = this.getView().getModel();
+
+    var mKeys = {};
+    oTable.getSelectedItems().forEach(function (oItem) {
+        var oRow = (oItem.getBindingContext("NomDetailsData") || oItem.getBindingContext()).getObject();
+        if (oRow && oRow.NominationKey) {
+            mKeys[oRow.NominationKey] = true;
+        }
+    });
+    var aNomNos = Object.keys(mKeys);
+
+    if (!aNomNos.length) {
+        MessageToast.show("Select at least one nomination.");
+        return;
+    }
+
+    MessageBox.confirm("Cancel " + aNomNos.length + " nomination(s)?", {
+        title: "Confirm Cancel",
+        actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+        emphasizedAction: MessageBox.Action.YES,
+        onClose: function (sAction) {
+            if (sAction !== MessageBox.Action.YES) { return; }
+
+            var iDone = 0;
+            var aErrors = [];
+            oTable.setBusy(true);
+
+            aNomNos.forEach(function (sNomNo) {
+                var sPath = "/" + oOData.createKey("NomCreate", { nomno: sNomNo });
+                oOData.remove(sPath, {
+                    eTag: "*",
+                    success: finish,
+                    error: function (oError) {
+                        aErrors.push(sNomNo + ": " + that._extractODataError(oError));
+                        finish();
+                    }
+                });
+            });
+
+            function finish() {
+                if (++iDone < aNomNos.length) { return; }
+                oTable.setBusy(false);
+                oTable.removeSelections(true);
+                if (aErrors.length) {
+                    MessageBox.error(aErrors.join("\n"));
+                } else {
+                    MessageToast.show("Nomination(s) cancelled.");
+                }
+                that.onNominationRefresh();
+            }
+        }
+    });
+},
+
 _deleteSelectedMatchRecords: function (
     oODataModel,
     oTable,
@@ -5944,7 +6001,185 @@ if (dFrom && dTo) {
             }
         },
 
-        // Cancel / Reverse / Upload ticket are not implemented yet
+        // Builds /TicketCreate(...) path; shows real metadata key names if it fails
+        _buildTicketCreatePath: function (oModel, oKey) {
+            try {
+                return oModel.createKey("/TicketCreate", oKey);
+            } catch (e) {
+                var oMeta = this._findEntitySetAndType("TicketCreate");
+                var aRefs = (oMeta && oMeta.entityType && oMeta.entityType.key && oMeta.entityType.key.propertyRef) || [];
+                var aProps = aRefs.map(function (k) { return k.name; });
+                Log.error("[TicketCreate] createKey failed", e);
+                MessageBox.error("Cannot build TicketCreate key: " + e.message + "\nService key fields: " + (aProps.join(", ") || "unknown (metadata not loaded?)"));
+                return null;
+            }
+        },
+
+        onCancelTicket: function () {
+            var that = this;
+            var oTable = this.byId("MainPnlFra015--NomPnl3Tbl137") || this.byId("NomPnl3Tbl137");
+            var aItems = oTable ? oTable.getSelectedItems() : [];
+            if (!aItems.length) {
+                MessageToast.show("Select at least one ticket to cancel.");
+                return;
+            }
+
+            // SmartTable rows are bound to the default OData model
+            var aRows = aItems.map(function (oItem) {
+                var oCtx = oItem.getBindingContext() || oItem.getBindingContext("TicketDetailsData");
+                return oCtx ? oCtx.getObject() : null;
+            }).filter(Boolean);
+            // Find a property by case-insensitive name part (e.g. "purpose")
+            var fnGet = function (r, aNames, sPart) {
+                for (var i = 0; i < aNames.length; i++) {
+                    if (r[aNames[i]] !== undefined) {
+                        return r[aNames[i]];
+                    }
+                }
+                var sFound = Object.keys(r).filter(function (k) { return k.toLowerCase().indexOf(sPart) !== -1; })[0];
+                return sFound ? r[sFound] : undefined;
+            };
+            // De-duplicate: ticket rows are per item, delete key is per ticket
+            var mKeys = {};
+            aRows.forEach(function (r) {
+                var sKey = fnGet(r, ["TicketKey", "ticket_key"], "ticketkey");
+                var sVer = fnGet(r, ["TicketVersion", "ticket_version"], "version");
+                // Purpose comes from the "Ticket Purpose" column (TicketPurpose) of the selected row
+                var sPur = r.TicketPurpose !== undefined ? r.TicketPurpose : fnGet(r, ["ticket_purpose"], "purpose");
+                if (sPur === undefined || sPur === null) {
+                    sPur = "";
+                }
+                Log.info("[CancelTicket] key/version/purpose", [sKey, sVer, sPur].join(" | "));
+                mKeys[[sKey, sVer, sPur].join("|")] = { ticket_key: sKey, ticket_version: sVer, ticket_purpose: sPur };
+            });
+            var aKeys = Object.keys(mKeys).map(function (k) { return mKeys[k]; });
+
+            MessageBox.confirm("Cancel " + aKeys.length + " ticket(s)?", {
+                title: "Cancel Ticket",
+                actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+                emphasizedAction: MessageBox.Action.YES,
+                onClose: function (sAction) {
+                    if (sAction !== MessageBox.Action.YES) {
+                        return;
+                    }
+                    var oModel = that.getOwnerComponent().getModel();
+                    var iPending = aKeys.length, aErrors = [];
+                    var fnDone = function () {
+                        if (--iPending > 0) {
+                            return;
+                        }
+                        that.getView().setBusy(false);
+                        if (aErrors.length) {
+                            MessageBox.error("Failed to cancel ticket:\n" + aErrors.join("\n"));
+                        } else {
+                            MessageToast.show("Ticket(s) cancelled.");
+                        }
+                        if (oTable && oTable.removeSelections) {
+                            oTable.removeSelections(true);
+                        }
+                        // drop cached entities so the deleted ticket is re-read from the backend
+                        oModel.resetChanges && oModel.resetChanges();
+                        oModel.refresh(true);
+                        that._applyTicketFilters(that._oNomFilterState.fromDate, that._oNomFilterState.toDate);
+                    };
+                    that.getView().setBusy(true);
+                    aKeys.forEach(function (oKey) {
+                        // DELETE /TicketCreate(ticket_key='..',ticket_version='..',ticket_purpose='..')
+                        var sPath = that._buildTicketCreatePath(oModel, oKey);
+                        if (!sPath) { that.getView().setBusy(false); return; }
+                        Log.info("[CancelTicket] DELETE " + sPath);
+                        oModel.remove(sPath, {
+                            success: function (oData, oResponse) {
+                                Log.info("[CancelTicket] DELETE ok, HTTP " + (oResponse && oResponse.statusCode) + " " + sPath);
+                                fnDone();
+                            },
+                            error: function (oError) {
+                                Log.error("[CancelTicket Error]", oError);
+                                aErrors.push(oKey.ticket_key + ": " + that._extractODataError(oError));
+                                fnDone();
+                            }
+                        });
+                    });
+                }
+            });
+        },
+
+        // Reverse ticket: V2 function import (action) "reverse" on TicketCreate, params ticket_key + ticket_version
+        onReverseTicket: function () {
+            var that = this;
+            var oTable = this.byId("MainPnlFra015--NomPnl3Tbl137") || this.byId("NomPnl3Tbl137");
+            var aItems = oTable ? oTable.getSelectedItems() : [];
+            if (!aItems.length) {
+                MessageToast.show("Select at least one ticket to reverse.");
+                return;
+            }
+
+            var fnGet = function (r, aNames, sPart) {
+                for (var i = 0; i < aNames.length; i++) {
+                    if (r[aNames[i]] !== undefined) {
+                        return r[aNames[i]];
+                    }
+                }
+                var sFound = Object.keys(r).filter(function (k) { return k.toLowerCase().indexOf(sPart) !== -1; })[0];
+                return sFound ? r[sFound] : undefined;
+            };
+            var mKeys = {};
+            aItems.forEach(function (oItem) {
+                var oCtx = oItem.getBindingContext() || oItem.getBindingContext("TicketDetailsData");
+                var r = oCtx && oCtx.getObject();
+                if (!r) {
+                    return;
+                }
+                var sKey = fnGet(r, ["TicketKey", "ticket_key"], "ticketkey");
+                var sVer = fnGet(r, ["TicketVersion", "ticket_version"], "version");
+                mKeys[sKey + "|" + sVer] = { ticket_key: sKey, ticket_version: sVer };
+            });
+            var aKeys = Object.keys(mKeys).map(function (k) { return mKeys[k]; });
+
+            MessageBox.confirm("Reverse " + aKeys.length + " ticket(s)?", {
+                title: "Reverse Ticket",
+                actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+                emphasizedAction: MessageBox.Action.YES,
+                onClose: function (sAction) {
+                    if (sAction !== MessageBox.Action.YES) {
+                        return;
+                    }
+                    var oModel = that.getOwnerComponent().getModel();
+                    var iPending = aKeys.length, aErrors = [];
+                    var fnDone = function () {
+                        if (--iPending > 0) {
+                            return;
+                        }
+                        that.getView().setBusy(false);
+                        if (aErrors.length) {
+                            MessageBox.error("Failed to reverse ticket:\n" + aErrors.join("\n"));
+                        } else {
+                            MessageToast.show("Ticket(s) reversed.");
+                        }
+                        if (oTable && oTable.removeSelections) {
+                            oTable.removeSelections(true);
+                        }
+                        that._applyTicketFilters(that._oNomFilterState.fromDate, that._oNomFilterState.toDate);
+                    };
+                    that.getView().setBusy(true);
+                    aKeys.forEach(function (oKey) {
+                        Log.info("[ReverseTicket] POST /reverse " + JSON.stringify(oKey));
+                        oModel.callFunction("/reverse", {
+                            method: "POST",
+                            urlParameters: oKey,
+                            success: fnDone,
+                            error: function (oError) {
+                                Log.error("[ReverseTicket Error]", oError);
+                                aErrors.push(oKey.ticket_key + ": " + that._extractODataError(oError));
+                                fnDone();
+                            }
+                        });
+                    });
+                }
+            });
+        },
+
+        // Upload ticket is not implemented yet
         // onFeatureInProgress: function () {
         //     MessageBox.information("Development in progress.", {
         //         title: "Coming Soon"

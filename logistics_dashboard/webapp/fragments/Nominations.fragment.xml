@@ -138,7 +138,7 @@
                 <Button id="NomPnl2Btn048"
                         text="Cancel Nominations"
                         icon="sap-icon://decline"
-                        type="Reject" press="onFeatureInProgress"/>
+                        type="Reject" press=".onCancelNominations"/>
                 <Button id="NomPnl2Btn049"
                         text="Create Ticket"
                         icon="sap-icon://add"
@@ -268,11 +268,11 @@
                         text="Cancel Ticket"
                         icon="sap-icon://decline"
                         type="Reject"
-                        press="onFeatureInProgress"/>
+                        press=".onCancelTicket"/>
                 <Button id="NomPnl3Btn124"
                         text="Reverse Ticket"
                         icon="sap-icon://undo"
-                        press="onFeatureInProgress"/>
+                        press=".onReverseTicket"/>
                 <Button id="NomPnl3Btn125"
                         text="Upload File"
                         icon="sap-icon://upload"
@@ -361,7 +361,15 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col150"><customData><core:CustomData key="p13nData" value='\{"columnKey": "LocationId", "leadingProperty": "LocationId", "sortProperty": "LocationId", "filterProperty": "LocationId", "columnIndex": 6}'/></customData>
+        <Column id="NomPnl3Col148E"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketPurpose", "leadingProperty": "TicketPurpose", "sortProperty": "TicketPurpose", "filterProperty": "TicketPurpose", "columnIndex": 6}'/></customData>
+            <header>
+                <Text
+                    id="NomPnl3Txt149E"
+                    text="Ticket Purpose"/>
+            </header>
+        </Column>
+
+        <Column id="NomPnl3Col150"><customData><core:CustomData key="p13nData" value='\{"columnKey": "LocationId", "leadingProperty": "LocationId", "sortProperty": "LocationId", "filterProperty": "LocationId", "columnIndex": 7}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt151"
@@ -369,7 +377,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col152"><customData><core:CustomData key="p13nData" value='\{"columnKey": "VehicleId", "leadingProperty": "VehicleId", "sortProperty": "VehicleId", "filterProperty": "VehicleId", "columnIndex": 7}'/></customData>
+        <Column id="NomPnl3Col152"><customData><core:CustomData key="p13nData" value='\{"columnKey": "VehicleId", "leadingProperty": "VehicleId", "sortProperty": "VehicleId", "filterProperty": "VehicleId", "columnIndex": 8}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt153"
@@ -377,7 +385,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col154"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketQuantity", "leadingProperty": "TicketQuantity", "sortProperty": "TicketQuantity", "filterProperty": "TicketQuantity", "columnIndex": 8}'/></customData>
+        <Column id="NomPnl3Col154"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketQuantity", "leadingProperty": "TicketQuantity", "sortProperty": "TicketQuantity", "filterProperty": "TicketQuantity", "columnIndex": 9}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt155"
@@ -385,7 +393,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col156"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketMaterial", "leadingProperty": "TicketMaterial", "sortProperty": "TicketMaterial", "filterProperty": "TicketMaterial", "columnIndex": 9}'/></customData>
+        <Column id="NomPnl3Col156"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketMaterial", "leadingProperty": "TicketMaterial", "sortProperty": "TicketMaterial", "filterProperty": "TicketMaterial", "columnIndex": 10}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt157"
@@ -393,7 +401,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col158"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketPostingDate", "leadingProperty": "TicketPostingDate", "sortProperty": "TicketPostingDate", "filterProperty": "TicketPostingDate", "columnIndex": 10}'/></customData>
+        <Column id="NomPnl3Col158"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketPostingDate", "leadingProperty": "TicketPostingDate", "sortProperty": "TicketPostingDate", "filterProperty": "TicketPostingDate", "columnIndex": 11}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt159"
@@ -401,7 +409,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col160"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketStartDateTime", "leadingProperty": "TicketStartDateTime", "sortProperty": "TicketStartDateTime", "filterProperty": "TicketStartDateTime", "columnIndex": 11}'/></customData>
+        <Column id="NomPnl3Col160"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketStartDateTime", "leadingProperty": "TicketStartDateTime", "sortProperty": "TicketStartDateTime", "filterProperty": "TicketStartDateTime", "columnIndex": 12}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt161"
@@ -409,7 +417,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col162"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketEndDateTime", "leadingProperty": "TicketEndDateTime", "sortProperty": "TicketEndDateTime", "filterProperty": "TicketEndDateTime", "columnIndex": 12}'/></customData>
+        <Column id="NomPnl3Col162"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketEndDateTime", "leadingProperty": "TicketEndDateTime", "sortProperty": "TicketEndDateTime", "filterProperty": "TicketEndDateTime", "columnIndex": 13}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt163"
@@ -417,7 +425,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col164"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketCreatedBy", "leadingProperty": "TicketCreatedBy", "sortProperty": "TicketCreatedBy", "filterProperty": "TicketCreatedBy", "columnIndex": 13}'/></customData>
+        <Column id="NomPnl3Col164"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketCreatedBy", "leadingProperty": "TicketCreatedBy", "sortProperty": "TicketCreatedBy", "filterProperty": "TicketCreatedBy", "columnIndex": 14}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt165"
@@ -425,7 +433,7 @@
             </header>
         </Column>
 
-        <Column id="NomPnl3Col166"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketChangedDate", "leadingProperty": "TicketChangedDate", "sortProperty": "TicketChangedDate", "filterProperty": "TicketChangedDate", "columnIndex": 14}'/></customData>
+        <Column id="NomPnl3Col166"><customData><core:CustomData key="p13nData" value='\{"columnKey": "TicketChangedDate", "leadingProperty": "TicketChangedDate", "sortProperty": "TicketChangedDate", "filterProperty": "TicketChangedDate", "columnIndex": 15}'/></customData>
             <header>
                 <Text
                     id="NomPnl3Txt167"
@@ -471,9 +479,11 @@
 
                 <!-- 6 -->
                 <Text
-                    id="NomPnl3Txt173"
+                    id="NomPnl3Txt173E"
                     text="{TicketVersion}"/>
-
+                <Text
+                    id="NomPnl3Txt173"
+                    text="{TicketPurpose}"/>
                 <!-- 7 -->
                 <Text
                     id="NomPnl3Txt174"
