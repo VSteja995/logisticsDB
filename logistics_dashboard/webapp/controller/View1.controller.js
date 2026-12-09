@@ -5737,7 +5737,7 @@ if (dFrom && dTo) {
         },
 
         _afterTicketCreationSuccess: function (oData, sTicketNo) {
-            // Remember the new ticket so it is sorted to the top of Ticket Details
+            // Remember the new ticket so i   t is sorted to the top of Ticket Details
             this._aLastCreatedTicketKeys = this._aLastCreatedTicketKeys || [];
             var sNewTicketKey = (oData && (oData.ticket_key || oData.TicketKey)) || "";
             if (sTicketNo) {
