@@ -169,6 +169,7 @@ sap.ui.define([
                 toDate: null,
                 commodityKeys: [],
                 materialGroupKeys: [],
+                uomKeys: [],
                 motKey: "01"   // default MoT = Truck
             };
             this._oPosFilterState = {
@@ -196,6 +197,11 @@ sap.ui.define([
             oMatGrpModel.setSizeLimit(10000); // default limit of 100 would cut the list
             this.getView().setModel(oMatGrpModel, "MaterialGroupData");
             this._loadMaterialGroups();
+
+            // UOM value help (Deals Overview)
+            var oUomModel = new JSONModel({ UnitOfMeasureSet: [] });
+            oUomModel.setSizeLimit(10000);
+            this.getView().setModel(oUomModel, "UomData");
 
             var oDealQtyMotModel = new JSONModel({ DealQtyMotSet: [] });
             this.getView().setModel(oDealQtyMotModel, "dealQtyMotData");
@@ -1086,6 +1092,30 @@ _loadNominationDropdownData: function () {
             }
         },
 
+        // Card link press: show only this commodity's deals of one transaction type in Deal Details
+        _filterDealDetailsFromCard: function (oEvent, sTxType, sLabel) {
+            var oCtx = oEvent.getSource().getBindingContext("dealQtyMotData");
+            var sCommodity = oCtx ? String(oCtx.getProperty("Commodity") || "").trim() : "";
+            if (!sCommodity) { return; }
+            this._oDealLinkFilter = { commodity: sCommodity, txType: sTxType };
+            this._rebindDealSmartTable();
+            // bring the Deal Details table into view
+            var oDom = this.byId("MainPnlFra011--DlPnl2Pnl034");
+            oDom = oDom && oDom.getDomRef();
+            if (oDom && oDom.scrollIntoView) {
+                oDom.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            MessageToast.show(sLabel + " deals: " + sCommodity);
+        },
+
+        listPurchseDeals: function (oEvent) {
+            this._filterDealDetailsFromCard(oEvent, "P", "Purchase");
+        },
+
+        listSaleDeals: function (oEvent) {
+            this._filterDealDetailsFromCard(oEvent, "S", "Sale");
+        },
+
         // Fired by the SmartTable before every load (also after sort / filter / view changes)
         onDealBeforeRebind: function (oEvent) {
             var oSmt = oEvent.getSource();
@@ -1112,6 +1142,31 @@ _loadNominationDropdownData: function () {
                     aOr.push(new Filter("Material", FilterOperator.EQ, sKey));
                 });
                 oBP.filters.push(new Filter({ filters: aOr, and: false }));
+            }
+
+            // Card link (Purch / Sales): Commodity + Transaction Type (P / S)
+            var oLink = this._oDealLinkFilter;
+            if (oLink) {
+                oBP.filters.push(new Filter("Commodity", FilterOperator.EQ, oLink.commodity));
+                oBP.filters.push(new Filter("TransactionType", FilterOperator.EQ, oLink.txType));
+            }
+
+            // UOM selection
+            var aUom = s.uomKeys || [];
+            if (aUom.length) {
+                oBP.filters.push(new Filter({
+                    filters: aUom.map(function (sKey) { return new Filter("UOM", FilterOperator.EQ, sKey); }),
+                    and: false
+                }));
+            }
+        },
+
+        onDealUomSelectionFinish: function (oEvent) {
+            this._oDealFilterState.uomKeys = oEvent.getSource().getSelectedKeys();
+            var dFrom = this._oDealFilterState.fromDate;
+            var dTo   = this._oDealFilterState.toDate;
+            if (dFrom && dTo) {
+                this._applyDealsFilters(dFrom, dTo);
             }
         },
 
@@ -1847,6 +1902,9 @@ onDealsRefresh: function () {
     // Remove commodity / material group filter
     this._oDealFilterState.commodityKeys = [];
     this._oDealFilterState.materialGroupKeys = [];
+    this._oDealFilterState.uomKeys = [];
+    var oUomCbo = this.byId("MainPnlFra011--DlPnl1CboUom");
+    if (oUomCbo) { oUomCbo.removeAllSelectedItems(); }
 
     var oMatGrp = this.byId("MainPnlFra011--_IDGenMultiComboBox");
     if (oMatGrp && oMatGrp.removeAllSelectedItems) {
@@ -2353,7 +2411,42 @@ _readAllODataPages: function (sPath) {
 },
 
         // ── Deals Overview: OData reads (DealQtyMot, DealDetail) ─
+        // UOM value help: parameterized CDS view /UnitOfMeasure(p_FromDate,p_ToDate)/Set
+        _loadUom: function (dFrom, dTo) {
+            var oModel = this.getView().getModel();
+            var oUom   = this.getView().getModel("UomData");
+
+            var sPath;
+            try {
+                sPath = oModel.createKey("/UnitOfMeasure", {
+                    p_FromDate: this._formatODataDate(dFrom),
+                    p_ToDate:   this._formatODataDate(dTo)
+                }) + "/Set";
+            } catch (e) {
+                Log.error("UOM createKey failed: " + e.message);
+                return;
+            }
+            oModel.read(sPath, {
+                success: function (oData) {
+                    var aRows = oData.results || [];
+                    // the service spells the unit field differently per view, so normalise to UOM
+                    var mSeen = {};
+                    var aSet  = [];
+                    aRows.forEach(function (o) {
+                        var sUom = String(o.UOM || o.Uom || o.MEINS || o.MSEHI || o.UnitOfMeasure || "").trim();
+                        if (!sUom || mSeen[sUom]) { return; }
+                        mSeen[sUom] = true;
+                        aSet.push({ UOM: sUom });
+                    });
+                    oUom.setProperty("/UnitOfMeasureSet", aSet);
+                },
+                error: function (oErr) { Log.error("UnitOfMeasure read failed", oErr && oErr.message); }
+            });
+        },
+
         _applyDealsFilters: function (dFrom, dTo) {
+            this._oDealLinkFilter = null;   // card link filter is dropped when the main filters change
+            this._loadUom(dFrom, dTo);
             var sMotKey        = this._oDealFilterState.motKey;
             var iRequestId     = ++this._iDealsRequestId;
             var aCommodityKeys = this._oDealFilterState.commodityKeys || [];
@@ -2417,6 +2510,12 @@ _readAllODataPages: function (sPath) {
                         aResults = aResults.filter(function (oItem) {
                             return this._dealMatchesCommodity(oItem, aCommodityKeys);
                         }.bind(this));
+                    }
+                    var aUomKeys = this._oDealFilterState.uomKeys || [];
+                    if (aUomKeys.length > 0) {
+                        aResults = aResults.filter(function (oItem) {
+                            return oItem.UOM === undefined || aUomKeys.indexOf(String(oItem.UOM).trim()) !== -1;
+                        });
                     }
                     if (sMotKey === "01") {
                         // Truck = Road / 01
@@ -3570,6 +3669,63 @@ aResults.splice(iParentIdx, 1);
 },
 
 
+onCancelNominations: function () {
+    var that = this;
+    var oTable = this.byId("MainPnlFra015--NomPnl2Tbl062");
+    var oOData = this.getView().getModel();
+
+    var mKeys = {};
+    oTable.getSelectedItems().forEach(function (oItem) {
+        var oRow = (oItem.getBindingContext("NomDetailsData") || oItem.getBindingContext()).getObject();
+        if (oRow && oRow.NominationKey) {
+            mKeys[oRow.NominationKey] = true;
+        }
+    });
+    var aNomNos = Object.keys(mKeys);
+
+    if (!aNomNos.length) {
+        MessageToast.show("Select at least one nomination.");
+        return;
+    }
+
+    MessageBox.confirm("Cancel " + aNomNos.length + " nomination(s)?", {
+        title: "Confirm Cancel",
+        actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+        emphasizedAction: MessageBox.Action.YES,
+        onClose: function (sAction) {
+            if (sAction !== MessageBox.Action.YES) { return; }
+
+            var iDone = 0;
+            var aErrors = [];
+            oTable.setBusy(true);
+
+            aNomNos.forEach(function (sNomNo) {
+                var sPath = "/" + oOData.createKey("NomCreate", { nomno: sNomNo });
+                oOData.remove(sPath, {
+                    eTag: "*",
+                    success: finish,
+                    error: function (oError) {
+                        aErrors.push(sNomNo + ": " + that._extractODataError(oError));
+                        finish();
+                    }
+                });
+            });
+
+            function finish() {
+                if (++iDone < aNomNos.length) { return; }
+                oTable.setBusy(false);
+                oTable.removeSelections(true);
+                if (aErrors.length) {
+                    MessageBox.error(aErrors.join("\n"));
+                } else {
+                    MessageToast.show("Nomination(s) cancelled.");
+                }
+                that.onNominationRefresh();
+            }
+        }
+    });
+},
+
 _deleteSelectedMatchRecords: function (
     oODataModel,
     oTable,
@@ -4209,6 +4365,7 @@ if (dFrom && dTo) {
             var sOriginLocation = sOriginDisplay;
             var sOriginQty = _fmtQty(nPurchQty, sPurchUOM);
             var sOriginPartner = sSupplierDisplay;
+            var sOriginDateDisplay = _fmtDate(sPurchDateVal);
 
             var sDestinationDealNumber = sSalesDealNumber;
             var sDestinationLocation = sDestDisplay;
@@ -4241,6 +4398,16 @@ if (dFrom && dTo) {
                 sLocationRightLabel = "Inventory Location";
                 sLocationRightValue = sDestDisplay || sDest || "";
             } else if (bIsI2O) {
+                // Origin is Inventory: the purchase fields are empty on an I2O match,
+                // so show the inventory data (Plant / Storage Location / On-Hand Inventory)
+                var nInvQty = parseFloat(oRow.Invquantity || oRow.InventoryQty || oRow.OnHandInventory) || 0;
+                var sInvUOM = oRow.Invuom || oRow.InventoryUOM || sUOM;
+                var sInvLoc = sPlantVal ? (sPlantVal + (sStorageLocVal ? " — " + sStorageLocVal : "")) : sStorageLocVal;
+                sOriginDealNumber = "";   // inventory has no deal number
+                sOriginLocation = sInvLoc || sOriginDisplay;
+                sOriginQty = _fmtQty(nInvQty, sInvUOM);
+                sOriginPartner = "";
+                sOriginDateDisplay = _fmtDate(sSalesDateVal);   // inventory is available up to the obligation date
                 sLocationLeftLabel = "Inventory Location";
                 sLocationLeftValue = sOriginDisplay || sOrigin || "";
                 sLocationRightLabel = "Obligation Location";
@@ -4277,6 +4444,7 @@ if (dFrom && dTo) {
                 OriginLocation: sOriginLocation,
                 OriginQty: sOriginQty,
                 OriginPartner: sOriginPartner,
+                OriginDateDisplay: sOriginDateDisplay,
 
                 DestinationDealNumber: sDestinationDealNumber,
                 DestinationLocation: sDestinationLocation,
@@ -5766,7 +5934,185 @@ if (dFrom && dTo) {
             }
         },
 
-        // Cancel / Reverse / Upload ticket are not implemented yet
+        // Builds /TicketCreate(...) path; shows real metadata key names if it fails
+        _buildTicketCreatePath: function (oModel, oKey) {
+            try {
+                return oModel.createKey("/TicketCreate", oKey);
+            } catch (e) {
+                var oMeta = this._findEntitySetAndType("TicketCreate");
+                var aRefs = (oMeta && oMeta.entityType && oMeta.entityType.key && oMeta.entityType.key.propertyRef) || [];
+                var aProps = aRefs.map(function (k) { return k.name; });
+                Log.error("[TicketCreate] createKey failed", e);
+                MessageBox.error("Cannot build TicketCreate key: " + e.message + "\nService key fields: " + (aProps.join(", ") || "unknown (metadata not loaded?)"));
+                return null;
+            }
+        },
+
+        onCancelTicket: function () {
+            var that = this;
+            var oTable = this.byId("MainPnlFra015--NomPnl3Tbl137") || this.byId("NomPnl3Tbl137");
+            var aItems = oTable ? oTable.getSelectedItems() : [];
+            if (!aItems.length) {
+                MessageToast.show("Select at least one ticket to cancel.");
+                return;
+            }
+
+            // SmartTable rows are bound to the default OData model
+            var aRows = aItems.map(function (oItem) {
+                var oCtx = oItem.getBindingContext() || oItem.getBindingContext("TicketDetailsData");
+                return oCtx ? oCtx.getObject() : null;
+            }).filter(Boolean);
+            // Find a property by case-insensitive name part (e.g. "purpose")
+            var fnGet = function (r, aNames, sPart) {
+                for (var i = 0; i < aNames.length; i++) {
+                    if (r[aNames[i]] !== undefined) {
+                        return r[aNames[i]];
+                    }
+                }
+                var sFound = Object.keys(r).filter(function (k) { return k.toLowerCase().indexOf(sPart) !== -1; })[0];
+                return sFound ? r[sFound] : undefined;
+            };
+            // De-duplicate: ticket rows are per item, delete key is per ticket
+            var mKeys = {};
+            aRows.forEach(function (r) {
+                var sKey = fnGet(r, ["TicketKey", "ticket_key"], "ticketkey");
+                var sVer = fnGet(r, ["TicketVersion", "ticket_version"], "version");
+                // Purpose comes from the "Ticket Purpose" column (TicketPurpose) of the selected row
+                var sPur = r.TicketPurpose !== undefined ? r.TicketPurpose : fnGet(r, ["ticket_purpose"], "purpose");
+                if (sPur === undefined || sPur === null) {
+                    sPur = "";
+                }
+                Log.info("[CancelTicket] key/version/purpose", [sKey, sVer, sPur].join(" | "));
+                mKeys[[sKey, sVer, sPur].join("|")] = { ticket_key: sKey, ticket_version: sVer, ticket_purpose: sPur };
+            });
+            var aKeys = Object.keys(mKeys).map(function (k) { return mKeys[k]; });
+
+            MessageBox.confirm("Cancel " + aKeys.length + " ticket(s)?", {
+                title: "Cancel Ticket",
+                actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+                emphasizedAction: MessageBox.Action.YES,
+                onClose: function (sAction) {
+                    if (sAction !== MessageBox.Action.YES) {
+                        return;
+                    }
+                    var oModel = that.getOwnerComponent().getModel();
+                    var iPending = aKeys.length, aErrors = [];
+                    var fnDone = function () {
+                        if (--iPending > 0) {
+                            return;
+                        }
+                        that.getView().setBusy(false);
+                        if (aErrors.length) {
+                            MessageBox.error("Failed to cancel ticket:\n" + aErrors.join("\n"));
+                        } else {
+                            MessageToast.show("Ticket(s) cancelled.");
+                        }
+                        if (oTable && oTable.removeSelections) {
+                            oTable.removeSelections(true);
+                        }
+                        // drop cached entities so the deleted ticket is re-read from the backend
+                        oModel.resetChanges && oModel.resetChanges();
+                        oModel.refresh(true);
+                        that._applyTicketFilters(that._oNomFilterState.fromDate, that._oNomFilterState.toDate);
+                    };
+                    that.getView().setBusy(true);
+                    aKeys.forEach(function (oKey) {
+                        // DELETE /TicketCreate(ticket_key='..',ticket_version='..',ticket_purpose='..')
+                        var sPath = that._buildTicketCreatePath(oModel, oKey);
+                        if (!sPath) { that.getView().setBusy(false); return; }
+                        Log.info("[CancelTicket] DELETE " + sPath);
+                        oModel.remove(sPath, {
+                            success: function (oData, oResponse) {
+                                Log.info("[CancelTicket] DELETE ok, HTTP " + (oResponse && oResponse.statusCode) + " " + sPath);
+                                fnDone();
+                            },
+                            error: function (oError) {
+                                Log.error("[CancelTicket Error]", oError);
+                                aErrors.push(oKey.ticket_key + ": " + that._extractODataError(oError));
+                                fnDone();
+                            }
+                        });
+                    });
+                }
+            });
+        },
+
+        // Reverse ticket: V2 function import (action) "reverse" on TicketCreate, params ticket_key + ticket_version
+        onReverseTicket: function () {
+            var that = this;
+            var oTable = this.byId("MainPnlFra015--NomPnl3Tbl137") || this.byId("NomPnl3Tbl137");
+            var aItems = oTable ? oTable.getSelectedItems() : [];
+            if (!aItems.length) {
+                MessageToast.show("Select at least one ticket to reverse.");
+                return;
+            }
+
+            var fnGet = function (r, aNames, sPart) {
+                for (var i = 0; i < aNames.length; i++) {
+                    if (r[aNames[i]] !== undefined) {
+                        return r[aNames[i]];
+                    }
+                }
+                var sFound = Object.keys(r).filter(function (k) { return k.toLowerCase().indexOf(sPart) !== -1; })[0];
+                return sFound ? r[sFound] : undefined;
+            };
+            var mKeys = {};
+            aItems.forEach(function (oItem) {
+                var oCtx = oItem.getBindingContext() || oItem.getBindingContext("TicketDetailsData");
+                var r = oCtx && oCtx.getObject();
+                if (!r) {
+                    return;
+                }
+                var sKey = fnGet(r, ["TicketKey", "ticket_key"], "ticketkey");
+                var sVer = fnGet(r, ["TicketVersion", "ticket_version"], "version");
+                mKeys[sKey + "|" + sVer] = { ticket_key: sKey, ticket_version: sVer };
+            });
+            var aKeys = Object.keys(mKeys).map(function (k) { return mKeys[k]; });
+
+            MessageBox.confirm("Reverse " + aKeys.length + " ticket(s)?", {
+                title: "Reverse Ticket",
+                actions: [MessageBox.Action.YES, MessageBox.Action.NO],
+                emphasizedAction: MessageBox.Action.YES,
+                onClose: function (sAction) {
+                    if (sAction !== MessageBox.Action.YES) {
+                        return;
+                    }
+                    var oModel = that.getOwnerComponent().getModel();
+                    var iPending = aKeys.length, aErrors = [];
+                    var fnDone = function () {
+                        if (--iPending > 0) {
+                            return;
+                        }
+                        that.getView().setBusy(false);
+                        if (aErrors.length) {
+                            MessageBox.error("Failed to reverse ticket:\n" + aErrors.join("\n"));
+                        } else {
+                            MessageToast.show("Ticket(s) reversed.");
+                        }
+                        if (oTable && oTable.removeSelections) {
+                            oTable.removeSelections(true);
+                        }
+                        that._applyTicketFilters(that._oNomFilterState.fromDate, that._oNomFilterState.toDate);
+                    };
+                    that.getView().setBusy(true);
+                    aKeys.forEach(function (oKey) {
+                        Log.info("[ReverseTicket] POST /reverse " + JSON.stringify(oKey));
+                        oModel.callFunction("/reverse", {
+                            method: "POST",
+                            urlParameters: oKey,
+                            success: fnDone,
+                            error: function (oError) {
+                                Log.error("[ReverseTicket Error]", oError);
+                                aErrors.push(oKey.ticket_key + ": " + that._extractODataError(oError));
+                                fnDone();
+                            }
+                        });
+                    });
+                }
+            });
+        },
+
+        // Upload ticket is not implemented yet
         // onFeatureInProgress: function () {
         //     MessageBox.information("Development in progress.", {
         //         title: "Coming Soon"

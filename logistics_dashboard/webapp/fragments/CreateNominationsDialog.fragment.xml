@@ -189,7 +189,7 @@
                                                 class="nom-tile-label"
                                             />
                                             <Text id="_IDGenText201"
-                                                text="{nomDialogModel>/PurchSchedDateDisplay}"
+                                                text="{nomDialogModel>/OriginDateDisplay}"
                                                 class="nom-tile-value"
                                             />
                                         </FlexBox>
@@ -425,7 +425,7 @@
                                         <Select id="_IDGenSelect2"
                                             selectedKey="{nomDialogModel>MoT}"
                                             width="8rem"
-                                            items="{path: 'nomMOTModel>/options'}"
+                                            items="{path: 'nomMOTModel>/options', templateShareable: false}"
                                             change="onNomRowMoTChange"
                                         >
                                             <core:Item id="_IDGenItem"
@@ -515,8 +515,7 @@
                 text="Confirm Nomination(s)"
                 type="Emphasized"
                 icon="sap-icon://accept"
-                press="onNomDialogSubmit"
-            />
+                press="onNomDialogSubmit" />
         </beginButton>
         <endButton>
             <Button id="_IDGenButton3"
